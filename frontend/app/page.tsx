@@ -5,6 +5,7 @@ import { Footer } from '@/components/landing/Footer';
 import { CreateMemorialModal } from '@/components/landing/CreateMemorialModal';
 import { ModalProvider } from '@/app/context/ModalContext';
 import { LivingPortraitSection } from '@/components/landing/LivingPortraitSection';
+import { CivilianSection } from '@/components/landing/CivilianSection';
 import { FeaturesSection } from '@/components/landing/FeaturesSection';
 import { QrSection } from '@/components/landing/QrSection';
 import { HowItWorksSection } from '@/components/landing/HowItWorksSection';
@@ -44,6 +45,7 @@ export default function LandingPage() {
       <main id="main" className="bg-canvas">
         <HeroSection />
         <LivingPortraitSection />
+        <CivilianSection />
         <FeaturesSection />
         <QrSection />
         <HowItWorksSection />
