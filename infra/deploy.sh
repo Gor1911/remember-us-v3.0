@@ -15,6 +15,31 @@ if [ ! -f .env.prod ]; then
     exit 1
 fi
 
+# Private preview (basic auth). PREVIEW_AUTH=user:password in .env.prod closes the site; empty opens it.
+# .htpasswd is rewritten on every deploy, so the password lives in one place.
+PREVIEW_AUTH="$(sed -n 's/^PREVIEW_AUTH=//p' .env.prod | tail -n 1 | tr -d '\r')"
+PREVIEW_AUTH="${PREVIEW_AUTH%\"}"; PREVIEW_AUTH="${PREVIEW_AUTH#\"}"
+# If the file was ever missing, docker created an empty directory in its place.
+[ -d .htpasswd ] && rmdir .htpasswd
+if [ -n "$PREVIEW_AUTH" ]; then
+    preview_user="${PREVIEW_AUTH%%:*}"
+    preview_pass="${PREVIEW_AUTH#*:}"
+    if [ "$preview_user" = "$PREVIEW_AUTH" ] || [ -z "$preview_user" ] || [ -z "$preview_pass" ]; then
+        echo "[!] PREVIEW_AUTH in .env.prod must look like user:password" >&2
+        exit 1
+    fi
+    command -v openssl > /dev/null || { echo "[!] openssl is required for PREVIEW_AUTH" >&2; exit 1; }
+    # Written in place (not mv) so the file bind-mounted into nginx keeps its inode.
+    printf '%s:%s\n' "$preview_user" "$(printf '%s' "$preview_pass" | openssl passwd -apr1 -stdin)" > .htpasswd
+    chmod 644 .htpasswd  # read by the nginx worker user inside the container
+    export NGINX_AUTH_BASIC="Remember US preview"
+    echo "==> Private preview: site closed with basic auth (user: $preview_user)"
+else
+    [ -f .htpasswd ] || : > .htpasswd
+    export NGINX_AUTH_BASIC="off"
+    echo "==> Private preview off: site is open"
+fi
+
 echo "==> Deploying image tag: $IMAGE_TAG"
 
 mkdir -p "$BACKUP_DIR"
@@ -38,10 +63,12 @@ echo "==> Starting containers..."
 $DC up -d --no-build --remove-orphans
 
 echo "==> Smoke check..."
+CURL_AUTH=()
+[ -n "$PREVIEW_AUTH" ] && CURL_AUTH=(-u "$PREVIEW_AUTH")
 for url in http://localhost/ http://localhost/admin/login/; do
     ok=""
     for _ in $(seq 1 30); do
-        if curl -fsS -o /dev/null "$url"; then ok=1; break; fi
+        if curl -fsS -o /dev/null ${CURL_AUTH[@]+"${CURL_AUTH[@]}"} "$url"; then ok=1; break; fi
         sleep 2
     done
     if [ -z "$ok" ]; then
@@ -52,6 +79,15 @@ for url in http://localhost/ http://localhost/admin/login/; do
     fi
     echo "    OK  $url"
 done
+
+if [ -n "$PREVIEW_AUTH" ]; then
+    code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)"
+    if [ "$code" != "401" ]; then
+        echo "[!] Private preview is on, but / answered $code without a password (expected 401)" >&2
+        exit 1
+    fi
+    echo "    OK  / is closed without a password (401)"
+fi
 
 docker image prune -f > /dev/null
 

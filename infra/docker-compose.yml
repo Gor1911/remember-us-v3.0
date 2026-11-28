@@ -93,8 +93,13 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
+    environment:
+      # Basic-auth realm, or "off". deploy.sh sets it from PREVIEW_AUTH; the default keeps the site closed.
+      NGINX_AUTH_BASIC: "${NGINX_AUTH_BASIC:-Remember US preview}"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # A template: the image's entrypoint substitutes NGINX_AUTH_BASIC into conf.d/default.conf
+      - ./nginx/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./.htpasswd:/etc/nginx/.htpasswd:ro
       - static_files:/app/staticfiles:ro
       - media_files:/app/mediafiles:ro
     depends_on:
