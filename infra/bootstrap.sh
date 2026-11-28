@@ -18,7 +18,7 @@ fi
 
 echo "==> System packages..."
 apt-get update -qq
-apt-get install -y -qq curl ufw cron > /dev/null
+apt-get install -y -qq curl ufw cron openssl > /dev/null
 
 echo "==> Docker..."
 if ! command -v docker &> /dev/null; then
