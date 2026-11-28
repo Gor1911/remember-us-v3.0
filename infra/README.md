@@ -34,6 +34,23 @@ Push to `main` → CI (ruff, pytest, lint, tsc, build) → images pushed to GHCR
 | Rollback | `bash deploy.sh <previous-commit-sha>` (images must be pullable — `docker login ghcr.io` with a PAT if the package is private) |
 | Logs | `docker compose --env-file .env.prod logs -f backend` |
 | Manual backup | `bash backup.sh` (cron runs it daily at 03:00, keeps 7 days in `/opt/remember-us/backups`) |
+| Preview password | edit `PREVIEW_AUTH` in `.env.prod`, then `bash deploy.sh <deployed-commit-sha>` |
+
+## Private preview (basic auth)
+
+Until launch the whole site asks for a login and password, so outsiders can't open it.
+
+- Set `PREVIEW_AUTH=user:password` in `.env.prod`. Use no quotes or spaces, and the first `:` separates user and password.
+  `deploy.sh` writes `infra/.htpasswd` (apr1 hash, via `openssl`) on every deploy and checks that `/` returns 401
+  without a password.
+- Exempt: `/api/` and `/media/`. The app sends its own `Authorization: Bearer` header, which uses the same header as
+  basic auth, and Stripe calls `/api/v1/payments/webhook/`. Pages, `/admin` and `/static` stay closed.
+- Guests scanning a QR code also get the password prompt while the preview is on.
+- Over plain HTTP the password travels unencrypted (base64), so it keeps strangers out but isn't strong protection.
+  Don't reuse an important password here.
+- **Launch:** set `PREVIEW_AUTH=` (empty) and deploy. nginx then runs with `auth_basic off`.
+- If `deploy.sh` is bypassed (a bare `docker compose up`), nginx defaults to closed. With an empty `.htpasswd`
+  nobody gets in, so the site fails closed rather than open.
 
 ## Not yet
 
