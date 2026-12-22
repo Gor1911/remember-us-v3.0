@@ -9,6 +9,7 @@ import { FOCUS, LINK, NOTICE_INFO, PAGE } from '@/components/ui/styles';
 import { MemorialFormFlow } from '@/components/memorial-form/MemorialFormFlow';
 import { SuccessScreen } from '@/components/memorial-form/SuccessScreen';
 import { useDraftAutosave } from '@/components/memorial-form/useDraftAutosave';
+import { CookieSettingsButton } from '@/components/consent/CookieSettingsButton';
 import { useMemorialForm } from '@/components/memorial-form/useMemorialForm';
 import { EMPTY_FORM, PREVIEW_STEP } from '@/components/memorial-form/formTypes';
 
@@ -71,6 +72,12 @@ export default function NewMemorialPage() {
           <h1 className="type-footer-heading text-ink">Create a memorial</h1>
           {autosave.savedAt && !f.draftSlug && (
             <p className="type-caption text-muted" role="status">Saved on this device</p>
+          )}
+          {!autosave.allowed && !f.draftSlug && !f.created && (
+            <p className="type-caption text-muted">
+              Drafts aren&rsquo;t kept on this device.{' '}
+              <CookieSettingsButton className={`type-caption font-medium ${LINK}`}>Cookie settings</CookieSettingsButton>
+            </p>
           )}
         </div>
 

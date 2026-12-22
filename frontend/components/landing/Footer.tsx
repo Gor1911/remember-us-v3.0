@@ -1,5 +1,9 @@
 import Link from 'next/link';
+import { BRAND_MOTTO, BRAND_NAME, BRAND_SLOGAN } from '@/components/brand';
+import { CookieSettingsButton } from '@/components/consent/CookieSettingsButton';
 import { FOCUS_ON_DARK } from '@/components/ui/styles';
+
+const FOOTER_LINK = `block py-2 type-utility text-linen no-underline rounded-sm transition-colors duration-150 hover:text-white active:text-white/80 ${FOCUS_ON_DARK}`;
 
 const NAV_COLUMNS = [
   {
@@ -36,6 +40,7 @@ const NAV_COLUMNS = [
     links: [
       { label: 'Terms of service', href: '/terms' },
       { label: 'Privacy policy',   href: '/privacy' },
+      { label: 'Cookie policy',    href: '/cookies' },
     ],
   },
 ];
@@ -52,29 +57,34 @@ export function Footer() {
               <ul className="mt-2 list-none">
                 {col.links.map(({ label, href }) => (
                   <li key={label}>
-                    <Link
-                      href={href}
-                      className={`block py-2 type-utility text-linen no-underline rounded-sm transition-colors duration-150 hover:text-white active:text-white/80 ${FOCUS_ON_DARK}`}
-                    >
+                    <Link href={href} className={FOOTER_LINK}>
                       {label}
                     </Link>
                   </li>
                 ))}
+                {col.title === 'Legal' && (
+                  <li>
+                    <CookieSettingsButton className={`${FOOTER_LINK} text-left`} />
+                  </li>
+                )}
               </ul>
             </div>
           ))}
         </nav>
 
         <div className="mt-10 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
-          <Link href="/" className={`type-wordmark text-white no-underline rounded-sm ${FOCUS_ON_DARK}`}>
-            Remember US
-          </Link>
-          <p className="type-utility">Designed for Eternity. Built in USA.</p>
+          <div className="flex flex-col gap-1.5">
+            <Link href="/" className={`type-wordmark text-white no-underline rounded-sm self-start ${FOCUS_ON_DARK}`}>
+              {BRAND_NAME}
+            </Link>
+            <p className="type-utility">{BRAND_SLOGAN}</p>
+          </div>
+          <p className="type-utility-heading text-white">{BRAND_MOTTO}</p>
         </div>
 
         <div className="mt-8 flex flex-col gap-3 max-w-[460px]">
           <p className="type-utility">
-            Remember US memorials are private. They are not listed publicly or indexed by search
+            {BRAND_NAME} memorials are private. They are not listed publicly or indexed by search
             engines, and open only through their QR code or private link. Every memorial, and every
             later change, is reviewed by our team before it becomes visible.
           </p>
@@ -82,7 +92,7 @@ export function Footer() {
             Living Portrait animations are generated with AI from a photograph you provide, with your
             confirmation that you have the right to use it.
           </p>
-          <p className="type-utility mt-2">© {new Date().getFullYear()} Remember US. All rights reserved.</p>
+          <p className="type-utility mt-2">© {new Date().getFullYear()} {BRAND_NAME}. All rights reserved.</p>
         </div>
       </div>
     </footer>

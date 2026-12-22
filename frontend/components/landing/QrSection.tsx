@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import { CheckIcon, LockIcon } from '@/components/ui/icons';
 import { RevealSection } from '@/components/landing/RevealSection';
+import { BRAND_NAME } from '@/components/brand';
 
 const FACTS = ['Engraved on metal or stone', 'No app or password', 'Opens on any phone'];
 
@@ -28,7 +29,7 @@ export function QrSection() {
           <figure className="bg-white rounded-tile p-6 flex flex-col items-center gap-4 shadow-card">
             <Image
               src="/images/qr-example.svg"
-              alt="Example QR code that opens the Remember US example memorial"
+              alt={`Example QR code that opens the ${BRAND_NAME} example memorial`}
               width={29}
               height={29}
               unoptimized

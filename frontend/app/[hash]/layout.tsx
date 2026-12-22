@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getGuestMemorial } from '@/app/lib/serverMemorial';
+import { BRAND_NAME } from '@/components/brand';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -12,12 +13,12 @@ const ROBOTS = { index: false, follow: false, googleBot: { index: false, follow:
 const GENERIC_SOCIAL = {
   openGraph: {
     type: 'website' as const,
-    title: 'A private memorial — Remember US',
+    title: `A private memorial — ${BRAND_NAME}`,
     description: 'A private memorial shared with family and friends.',
   },
   twitter: {
     card: 'summary' as const,
-    title: 'A private memorial — Remember US',
+    title: `A private memorial — ${BRAND_NAME}`,
     description: 'A private memorial shared with family and friends.',
   },
 };

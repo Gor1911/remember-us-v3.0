@@ -1,7 +1,7 @@
-# Remember US v3.0 — Development Rules
+# Empire of Legacy — Development Rules
 
 ## Project Overview
-Premium closed digital memorial. "Warm stone" design system: ivory and sand chapters, dark warm footer, duotone icons (see `.claude/rules/design.md`).
+Premium closed digital memorial (brand: Empire of Legacy — "A Legacy Beyond Time"; motto "Every Life. A Lasting Legacy."; brand strings live in `frontend/components/brand.ts`). "Warm stone" design system: ivory and sand chapters, dark warm footer, duotone icons (see `.claude/rules/design.md`).
 No public access. QR-only entry. Read-only for guests.
 
 ## Structure

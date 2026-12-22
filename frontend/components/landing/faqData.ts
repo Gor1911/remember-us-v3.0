@@ -1,3 +1,5 @@
+import { BRAND_NAME } from '@/components/brand';
+
 export interface FaqItem {
   q: string;
   a: string;
@@ -14,7 +16,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     q: 'How long will the memorial stay online?',
-    a: 'Your one-time payment has no renewals. Your memorial stays online for as long as Remember US operates, and you can download a full archive of it at any time.',
+    a: `Your one-time payment has no renewals. Your memorial stays online for as long as ${BRAND_NAME} operates, and you can download a full archive of it at any time.`,
   },
   {
     q: 'How do I put the QR code on a headstone?',

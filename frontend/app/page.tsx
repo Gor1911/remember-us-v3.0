@@ -13,9 +13,12 @@ import { FaqSection } from '@/components/landing/FaqSection';
 import { AccountDeletedNotice } from '@/components/landing/AccountDeletedNotice';
 import { PricingSection } from '@/components/pricing/PricingSection';
 import { CtaBanner } from '@/components/landing/CtaBanner';
+import { BRAND_NAME, BRAND_SLOGAN } from '@/components/brand';
+
+const TITLE = `${BRAND_NAME} — ${BRAND_SLOGAN}`;
 
 export const metadata: Metadata = {
-  title: { absolute: 'Remember US — Digital Memorial' },
+  title: { absolute: TITLE },
   description:
     'A private digital memorial with a living animated portrait, biography timeline and photo gallery. Shared only through a personal QR code.',
   robots: { index: true, follow: true },
@@ -23,15 +26,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     url: '/',
-    siteName: 'Remember US',
-    title: 'Remember US — Digital Memorial',
+    siteName: BRAND_NAME,
+    title: TITLE,
     description:
       'A private digital memorial with a living animated portrait, biography timeline and photo gallery. Shared only through a personal QR code.',
-    images: [{ url: '/images/arlington.jpg', alt: 'Remember US' }],
+    images: [{ url: '/images/arlington.jpg', alt: BRAND_NAME }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Remember US — Digital Memorial',
+    title: TITLE,
     description: 'A private digital memorial shared only through a personal QR code.',
     images: ['/images/arlington.jpg'],
   },

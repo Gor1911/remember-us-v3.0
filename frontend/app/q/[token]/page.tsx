@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { QrIcon } from '@/components/ui/icons';
 import { LINK } from '@/components/ui/styles';
 import { access } from '@/app/lib/api';
+import { BRAND_NAME } from '@/components/brand';
 
 export default function QrResolvePage() {
   const params = useParams<{ token: string }>();
@@ -36,7 +37,7 @@ export default function QrResolvePage() {
             The family may have paused this code, or the memorial is still being prepared. If you know the
             family, they can check it from their account.
           </p>
-          <Link href="/" className={`type-caption mt-1 ${LINK}`}>What is Remember US?</Link>
+          <Link href="/" className={`type-caption mt-1 ${LINK}`}>What is {BRAND_NAME}?</Link>
         </div>
       ) : (
         <div role="status" aria-live="polite" className="flex flex-col items-center gap-4">

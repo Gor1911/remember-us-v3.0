@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useConsent } from '@/components/consent/ConsentProvider';
+import { DRAFT_STORAGE_KEY as KEY } from './draftStorageKey';
 import { EMPTY_FORM, type FormState } from './formTypes';
-
-const KEY = 'remember-us:memorial-draft:v1';
 /** Older unsaved text is not worth restoring (and may belong to a finished memorial). */
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -30,15 +30,21 @@ const isEmpty = (f: FormState) =>
 /**
  * Keeps the unsent text of a new memorial in this browser, so a refresh, a closed tab or a phone
  * call does not lose a half-written story. Photos cannot be kept (files don't survive a reload).
+ *
+ * This is a Functional storage item: it runs only while the visitor allows Functional cookies.
+ * Withdrawing that consent deletes the stored draft (see consentCategories.ts STORAGE_REGISTRY).
  */
 export function useDraftAutosave(form: FormState, restore: (f: FormState) => void, enabled: boolean) {
+  const { has } = useConsent();
+  const allowed = has('functional');
+  const active = enabled && allowed;
   const [restoredAt, setRestoredAt] = useState<number | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const ready = useRef(false);
 
   // Restore once, on mount.
   useEffect(() => {
-    if (!enabled) return;
+    if (!active) { ready.current = false; return; }
     const stored = read();
     if (stored && !isEmpty(stored.form)) {
       restore(stored.form);
@@ -46,11 +52,11 @@ export function useDraftAutosave(form: FormState, restore: (f: FormState) => voi
     }
     ready.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled]);
+  }, [active]);
 
   // Save, debounced.
   useEffect(() => {
-    if (!enabled || !ready.current) return;
+    if (!active || !ready.current) return;
     const t = window.setTimeout(() => {
       try {
         if (isEmpty(form)) {
@@ -65,12 +71,12 @@ export function useDraftAutosave(form: FormState, restore: (f: FormState) => voi
       }
     }, 600);
     return () => window.clearTimeout(t);
-  }, [form, enabled]);
+  }, [form, active]);
 
   const clear = () => {
     try { window.localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
     setRestoredAt(null);
   };
 
-  return { restoredAt, savedAt, clear, dismissRestored: () => setRestoredAt(null) };
+  return { allowed, restoredAt, savedAt, clear, dismissRestored: () => setRestoredAt(null) };
 }

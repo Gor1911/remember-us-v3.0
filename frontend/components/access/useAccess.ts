@@ -46,7 +46,7 @@ export function useAccess(initialSlug: string, onSlugChanged: () => void) {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `remember-us-qr-${slug}.${format}`;
+      a.download = `empire-of-legacy-qr-${slug}.${format}`;
       document.body.appendChild(a);
       a.click();
       a.remove();

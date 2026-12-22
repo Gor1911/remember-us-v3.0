@@ -95,7 +95,7 @@ services:
       - "80:80"
     environment:
       # Basic-auth realm, or "off". deploy.sh sets it from PREVIEW_AUTH; the default keeps the site closed.
-      NGINX_AUTH_BASIC: "${NGINX_AUTH_BASIC:-Remember US preview}"
+      NGINX_AUTH_BASIC: "${NGINX_AUTH_BASIC:-Empire of Legacy preview}"
     volumes:
       # A template: the image's entrypoint substitutes NGINX_AUTH_BASIC into conf.d/default.conf
       - ./nginx/nginx.conf:/etc/nginx/templates/default.conf.template:ro

@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
+import { CookieSettingsButton } from '@/components/consent/CookieSettingsButton';
 import { DeleteAccountDialog } from '@/components/dashboard/DeleteAccountDialog';
-import { BTN_DANGER, CARD } from '@/components/ui/styles';
+import { BTN_DANGER, CARD, LINK } from '@/components/ui/styles';
 
 interface AccountSectionProps {
   email: string;
@@ -23,6 +25,12 @@ export const AccountSection = ({ email }: AccountSectionProps) => {
           Delete account
         </button>
       </div>
+      <p className="mt-4 type-caption text-muted">
+        Privacy:{' '}
+        <CookieSettingsButton className={`font-medium ${LINK}`} />
+        {' · '}
+        <Link href="/privacy" className={LINK}>Privacy policy</Link>
+      </p>
       {open && <DeleteAccountDialog onClose={() => setOpen(false)} />}
     </section>
   );

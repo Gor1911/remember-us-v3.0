@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AuthProvider } from "@/app/context/AuthContext";
+import { ConsentProvider } from '@/components/consent/ConsentProvider';
+import { BRAND_MOTTO, BRAND_NAME, BRAND_SLOGAN } from '@/components/brand';
 
 // Fonts are self-hosted (app/fonts, SIL OFL 1.1) so builds never depend on fonts.googleapis.com.
 // Both files are variable fonts, latin subset (the same coverage the site had with next/font/google).
@@ -31,10 +33,10 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Remember US — Digital Memorial",
-    template: "%s — Remember US",
+    default: `${BRAND_NAME} — ${BRAND_SLOGAN}`,
+    template: `%s — ${BRAND_NAME}`,
   },
-  description: "A premium private digital memorial. Access by QR code only.",
+  description: `${BRAND_MOTTO} A premium private digital memorial. Access by QR code only.`,
   // noindex by default; the landing page overrides this with its own metadata
   robots: { index: false, follow: false },
 };
@@ -53,9 +55,11 @@ export default function RootLayout({
         >
           Skip to content
         </a>
-        <AuthProvider>
-          {children}
-        </AuthProvider>
+        <ConsentProvider>
+          <AuthProvider>
+            {children}
+          </AuthProvider>
+        </ConsentProvider>
       </body>
     </html>
   );

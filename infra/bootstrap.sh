@@ -1,5 +1,5 @@
 #!/bin/bash
-# One-time VPS setup for Remember US v3.0 (Ubuntu/Debian, run as root).
+# One-time VPS setup for Empire of Legacy (Ubuntu/Debian, run as root).
 #
 #   scp -r infra root@<VPS_IP>:/opt/remember-us/
 #   ssh root@<VPS_IP> "bash /opt/remember-us/infra/bootstrap.sh '<CI public key>'"

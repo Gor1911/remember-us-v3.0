@@ -27,7 +27,7 @@ export const ExportArchiveButton = ({ slug, className = BTN_SM_SOFT }: ExportArc
     const url = URL.createObjectURL(res.data);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `remember-us-${slug}.zip`;
+    a.download = `empire-of-legacy-${slug}.zip`;
     document.body.appendChild(a);
     a.click();
     a.remove();
