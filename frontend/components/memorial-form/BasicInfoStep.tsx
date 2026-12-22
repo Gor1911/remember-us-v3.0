@@ -2,7 +2,7 @@ import type { PageType } from '@/app/lib/types';
 import { TypeIcon } from '@/components/dashboard/Icons';
 import { CARD, FOCUS } from '@/components/ui/styles';
 import { Field, GroupField, Input } from './FormFields';
-import type { DateErrors, FormState, PhotoEntry } from './formTypes';
+import { MIN_DATE, todayLocal, type DateErrors, type FormState, type PhotoEntry } from './formTypes';
 import { PortraitPicker } from './PortraitPicker';
 
 interface BasicInfoStepProps {
@@ -31,6 +31,7 @@ export const BasicInfoStep = ({
   form, onChange, dateErrors, portrait, onPortraitSelect, onPortraitRemove, typeLocked,
 }: BasicInfoStepProps) => {
   const isMilitary = form.page_type === 'military';
+  const today = todayLocal();
   return (
     <div className={`${CARD} md:p-8 flex flex-col gap-6`}>
       <div className="flex flex-col sm:flex-row gap-6 sm:items-start">
@@ -67,15 +68,15 @@ export const BasicInfoStep = ({
       </GroupField>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <Field label="Date of birth" htmlFor="birth_date" hint="Optional">
+        <Field label="Date of birth" htmlFor="birth_date" hint="Optional" error={dateErrors.birth_date}>
           <Input
-            id="birth_date" type="date" value={form.birth_date} max={form.death_date}
-            onChange={(v) => onChange('birth_date', v)}
+            id="birth_date" type="date" value={form.birth_date} min={MIN_DATE} max={form.death_date || today}
+            invalid={!!dateErrors.birth_date} onChange={(v) => onChange('birth_date', v)}
           />
         </Field>
         <Field label="Date of passing" htmlFor="death_date" hint="Optional" error={dateErrors.death_date}>
           <Input
-            id="death_date" type="date" value={form.death_date} min={form.birth_date}
+            id="death_date" type="date" value={form.death_date} min={form.birth_date || MIN_DATE} max={today}
             invalid={!!dateErrors.death_date} onChange={(v) => onChange('death_date', v)}
           />
         </Field>
@@ -94,15 +95,17 @@ export const BasicInfoStep = ({
             </Field>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-            <Field label="Service start" htmlFor="service_start" hint="Optional">
+            <Field label="Service start" htmlFor="service_start" hint="Optional" error={dateErrors.service_start}>
               <Input
-                id="service_start" type="date" value={form.service_start} max={form.service_end}
-                onChange={(v) => onChange('service_start', v)}
+                id="service_start" type="date" value={form.service_start}
+                min={form.birth_date || MIN_DATE} max={form.service_end || form.death_date || today}
+                invalid={!!dateErrors.service_start} onChange={(v) => onChange('service_start', v)}
               />
             </Field>
             <Field label="Service end" htmlFor="service_end" hint="Optional" error={dateErrors.service_end}>
               <Input
-                id="service_end" type="date" value={form.service_end} min={form.service_start}
+                id="service_end" type="date" value={form.service_end}
+                min={form.service_start || form.birth_date || MIN_DATE} max={form.death_date || today}
                 invalid={!!dateErrors.service_end} onChange={(v) => onChange('service_end', v)}
               />
             </Field>

@@ -51,7 +51,10 @@ export const MemorialFormFlow = ({ f, mode, isAdmin, slug, previewNotice }: Memo
     : 'Continue';
   const finalLabel = editing ? 'Save changes' : isAdmin ? 'Send for review' : 'Save and choose a plan';
   const blockedReason =
-    step === 0 && !f.canNext ? 'Add a first and last name to continue.'
+    step === 0 && !f.canNext
+      ? (form.first_name.trim() && form.last_name.trim()
+        ? 'Fix the highlighted dates to continue.'
+        : 'Add a first and last name to continue.')
     : step === 1 && !f.canNext ? 'Write a few sentences of their story to continue.'
     : step === 2 && !f.canNext ? 'Fix the highlighted rows to continue.'
     : '';

@@ -63,8 +63,9 @@ export interface PhotoEntry {
   id?: string;
 }
 
-/** Field-level date problems; mirrors the backend date-order rules. */
-export type DateErrors = Partial<Record<'death_date' | 'service_end', string>>;
+export type DateField = 'birth_date' | 'death_date' | 'service_start' | 'service_end';
+/** Field-level date problems; mirrors the backend date rules. */
+export type DateErrors = Partial<Record<DateField, string>>;
 
 /** Gallery size; the main photo is separate and not counted. Matches MAX_GALLERY_PHOTOS. */
 export const MAX_PHOTOS = 10;
@@ -73,21 +74,48 @@ export const MIN_BIOGRAPHY_LENGTH = 20;
 /** Matches the backend limit for timeline entries and awards. */
 export const MAX_LIFE_ROWS = 30;
 export const MIN_YEAR = 1800;
+/** Earliest date any date field accepts (yyyy-mm-dd). */
+export const MIN_DATE = `${MIN_YEAR}-01-01`;
+
+/** Today in the visitor's own timezone as yyyy-mm-dd (toISOString would give the UTC day). */
+export function todayLocal(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 let keySeq = 0;
 export const newKey = () => `row-${Date.now().toString(36)}-${(keySeq++).toString(36)}`;
 
 export function getDateErrors(form: FormState): DateErrors {
   const errors: DateErrors = {};
+  const today = todayLocal();
+  const military = form.page_type === 'military';
+  const fields: DateField[] = military
+    ? ['birth_date', 'death_date', 'service_start', 'service_end']
+    : ['birth_date', 'death_date'];
   // ISO yyyy-mm-dd strings compare correctly as text.
-  if (form.birth_date && form.death_date && form.death_date < form.birth_date) {
+  for (const field of fields) {
+    const value = form[field];
+    if (!value) continue;
+    if (value < MIN_DATE) errors[field] = `Enter a date from ${MIN_YEAR} onwards.`;
+    else if (value > today) errors[field] = 'This date is in the future.';
+  }
+  const { birth_date: birth, death_date: death } = form;
+  if (!errors.death_date && birth && death && death < birth) {
     errors.death_date = 'The date of passing is earlier than the date of birth.';
   }
-  if (
-    form.page_type === 'military' && form.service_start && form.service_end
-    && form.service_end < form.service_start
-  ) {
-    errors.service_end = 'Service ends before it starts — check both dates.';
+  if (military) {
+    const { service_start: start, service_end: end } = form;
+    if (!errors.service_end && start && end && end < start) {
+      errors.service_end = 'Service ends before it starts — check both dates.';
+    }
+    for (const field of ['service_start', 'service_end'] as const) {
+      const value = form[field];
+      if (!value || errors[field]) continue;
+      if (birth && value < birth) errors[field] = 'Service can’t be dated before the date of birth.';
+      else if (death && value > death) errors[field] = 'Service can’t be dated after the date of passing.';
+    }
   }
   return errors;
 }
@@ -109,11 +137,16 @@ export function getLifeErrors(form: FormState): Record<string, string> {
     }
   }
   if (form.page_type === 'military') {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocal();
     for (const r of form.awards) {
       if (isBlankAward(r)) continue;
       if (!r.name.trim()) errors[r.key] = 'Add the name of the award.';
       else if (r.date && r.date > today) errors[r.key] = 'The date is in the future.';
+      else if (r.date && r.date < MIN_DATE) errors[r.key] = `Enter a date from ${MIN_YEAR} onwards.`;
+      // Honors can be awarded after death, so only "before birth" is impossible.
+      else if (r.date && form.birth_date && r.date < form.birth_date) {
+        errors[r.key] = 'The award date is before the date of birth.';
+      }
     }
   }
   return errors;

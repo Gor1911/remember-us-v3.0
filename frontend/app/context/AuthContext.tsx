@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { auth, AUTH_EXPIRED_EVENT } from '@/app/lib/api';
 import type { User } from '@/app/lib/types';
+import { clearMemorialDraft } from '@/components/memorial-form/draftStorageKey';
 
 interface AuthCtx {
   user: User | null;
@@ -80,6 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     auth.logout();
+    clearMemorialDraft();
     setUser(null);
     setError(null);
   }, []);

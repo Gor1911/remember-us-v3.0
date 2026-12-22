@@ -74,6 +74,15 @@ class UserCreateSerializer(serializers.ModelSerializer):
         model = User
         fields = ["email", "password", "display_name", "accept_terms"]
 
+    def validate_email(self, value: str) -> str:
+        """One account per mailbox, whatever the letter case."""
+        from apps.users.models import normalize_email_address
+
+        email = normalize_email_address(value)
+        if User.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError("An account with this email already exists.")
+        return email
+
     def create(self, validated_data: dict) -> User:
         """Create user with hashed password. New users get Owner role so they can create pages."""
         from django.utils import timezone
@@ -217,9 +226,13 @@ class MilitaryAwardWriteSerializer(serializers.Serializer):
     awarded_date = serializers.DateField(required=False, allow_null=True, default=None)
 
     def validate_awarded_date(self, value: date | None) -> date | None:
-        """An award cannot be dated in the future."""
+        """An award cannot be dated in the future or before MIN_TIMELINE_YEAR."""
         if value and value > timezone.localdate():
             raise serializers.ValidationError("Award date cannot be in the future.")
+        if value and value.year < MIN_TIMELINE_YEAR:
+            raise serializers.ValidationError(
+                f"Enter a date from {MIN_TIMELINE_YEAR} onwards."
+            )
         return value
 
 
@@ -424,6 +437,9 @@ _DATE_PAIRS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+_PAGE_DATE_FIELDS = ("birth_date", "death_date", "service_start", "service_end")
+
+
 class MemorialPageContentMixin(serializers.Serializer):
     """Content rules shared by create and update: biography, date order, timeline, awards.
 
@@ -455,13 +471,57 @@ class MemorialPageContentMixin(serializers.Serializer):
         return value
 
     def validate(self, attrs: dict) -> dict:
-        """Reject date ranges that end before they start (merging stored values on update)."""
+        """Check every date against the calendar and against the subject's lifetime.
+
+        Stored values are merged in on update. A rule is checked only when the request
+        touches one of its dates, so an older memorial with odd dates can still be edited.
+        """
         errors: dict[str, str] = {}
+
+        def merged(field: str) -> date | None:
+            return attrs.get(field, getattr(self.instance, field, None))
+
+        def touched(*fields: str) -> bool:
+            return self.instance is None or any(f in attrs for f in fields)
+
+        today = timezone.localdate()
+        for field in _PAGE_DATE_FIELDS:
+            value = attrs.get(field)
+            if value is None:
+                continue
+            if value.year < MIN_TIMELINE_YEAR:
+                errors[field] = f"Enter a date from {MIN_TIMELINE_YEAR} onwards."
+            elif value > today:
+                errors[field] = "This date is in the future."
+
         for start_field, end_field, message in _DATE_PAIRS:
-            start = attrs.get(start_field, getattr(self.instance, start_field, None))
-            end = attrs.get(end_field, getattr(self.instance, end_field, None))
+            start, end = merged(start_field), merged(end_field)
             if start and end and end < start:
-                errors[end_field] = message
+                errors.setdefault(end_field, message)
+
+        birth, death = merged("birth_date"), merged("death_date")
+        service = ("service_start", "service_end")
+        if touched("birth_date", "death_date", *service):
+            for field in service:
+                value = merged(field)
+                if not value or field in errors:
+                    continue
+                if birth and value < birth:
+                    errors[field] = "Military service cannot be dated before the date of birth."
+                elif death and value > death:
+                    errors[field] = "Military service cannot be dated after the date of passing."
+
+        # Awards may be posthumous, so only "before birth" is impossible.
+        awards = attrs.get("military_awards")
+        if awards and birth:
+            for index, award in enumerate(awards, start=1):
+                awarded = award.get("awarded_date")
+                if awarded and awarded < birth:
+                    errors["military_awards"] = (
+                        f"Honor {index}: the award date is before the date of birth."
+                    )
+                    break
+
         if errors:
             raise serializers.ValidationError(errors)
         return attrs

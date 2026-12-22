@@ -7,6 +7,7 @@ import logging
 import stripe
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import QuerySet
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import serializers, status, viewsets
@@ -16,13 +17,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.api.exceptions import AlreadyPaid, PaymentsUnavailable
+from apps.api.exceptions import AlreadyPaid, PaymentInProgress, PaymentsUnavailable
 from apps.api.views import success
 from apps.pages.models import MemorialPage, PageState
 
-from .models import Payment
+from .models import Payment, PaymentStatus
 from .plans import PLANS
-from .services import handle_event
+from .services import close_open_checkouts, handle_event
 
 logger = logging.getLogger(__name__)
 
@@ -77,43 +78,51 @@ class PaymentViewSet(viewsets.ViewSet):
         plan = PLANS[serializer.validated_data["package"]]
         consent_ai = serializer.validated_data["consent_ai"]
 
-        if page.is_paid:
-            raise AlreadyPaid()
-        if page.state != PageState.DRAFT:
-            raise DjangoValidationError(f"Cannot pay: page is '{page.state}', expected 'draft'.")
-        if not plan.available:
-            raise PaymentsUnavailable()
-
         front = settings.FRONTEND_URL.rstrip("/")
-        try:
-            session = stripe.checkout.Session.create(
-                api_key=settings.STRIPE_SECRET_KEY,
-                mode="payment",
-                line_items=[{"price": plan.price_id, "quantity": 1}],
-                success_url=front + "/success?session_id={CHECKOUT_SESSION_ID}",
-                cancel_url=f"{front}/dashboard?checkout=canceled&page={page.slug}",
-                client_reference_id=str(page.pk),
-                customer_email=request.user.email,
-                metadata={
-                    "page_id": str(page.pk),
-                    "user_id": str(request.user.pk),
-                    "package": plan.id,
-                    "consent_ai": "true" if consent_ai else "false",
-                },
-            )
-        except stripe.StripeError:
-            logger.exception("Stripe checkout session creation failed (page %s)", page.pk)
-            raise PaymentsUnavailable() from None
+        # One open checkout per page: the row lock serializes parallel clicks / tabs, and
+        # older sessions are closed at Stripe so they can no longer be paid.
+        with transaction.atomic():
+            page = MemorialPage.objects.select_for_update().get(pk=page.pk)
+            if page.is_paid:
+                raise AlreadyPaid()
+            if page.state != PageState.DRAFT:
+                raise DjangoValidationError(
+                    f"Cannot pay: page is '{page.state}', expected 'draft'."
+                )
+            if not plan.available:
+                raise PaymentsUnavailable()
+            try:
+                if close_open_checkouts(page):
+                    raise PaymentInProgress()
+                session = stripe.checkout.Session.create(
+                    api_key=settings.STRIPE_SECRET_KEY,
+                    mode="payment",
+                    line_items=[{"price": plan.price_id, "quantity": 1}],
+                    success_url=front + "/success?session_id={CHECKOUT_SESSION_ID}",
+                    cancel_url=f"{front}/dashboard?checkout=canceled&page={page.slug}",
+                    client_reference_id=str(page.pk),
+                    customer_email=request.user.email,
+                    metadata={
+                        "page_id": str(page.pk),
+                        "user_id": str(request.user.pk),
+                        "package": plan.id,
+                        "consent_ai": "true" if consent_ai else "false",
+                    },
+                )
+            except stripe.StripeError:
+                logger.exception("Stripe checkout session creation failed (page %s)", page.pk)
+                raise PaymentsUnavailable() from None
 
-        Payment.objects.create(
-            page=page,
-            user=request.user,
-            package=plan.id,
-            amount_cents=plan.amount_cents,
-            currency=plan.currency,
-            stripe_session_id=session["id"],
-            consent_ai=consent_ai,
-        )
+            Payment.objects.create(
+                page=page,
+                user=request.user,
+                package=plan.id,
+                amount_cents=plan.amount_cents,
+                currency=plan.currency,
+                stripe_session_id=session["id"],
+                consent_ai=consent_ai,
+                status=PaymentStatus.PENDING,
+            )
         return success({"checkout_url": session["url"]})
 
     def session_status(self, request: Request, session_id: str | None = None) -> Response:

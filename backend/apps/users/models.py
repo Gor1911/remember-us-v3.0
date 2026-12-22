@@ -17,8 +17,33 @@ class UserRole(models.TextChoices):
     GUEST = "guest", "Guest"
 
 
+def normalize_email_address(email: str) -> str:
+    """Canonical form of an email address: trimmed and lowercased as a whole.
+
+    Mailbox names are case-insensitive in practice, so ``Anna@x.com`` and
+    ``anna@x.com`` must be one account.
+    """
+    return (email or "").strip().lower()
+
+
 class UserManager(BaseUserManager):
     """Custom user manager without username."""
+
+    def get_by_natural_key(self, username: str) -> User:
+        """Look the login email up case-insensitively.
+
+        Accounts created before emails were lowercased may differ only in case: an
+        exact match wins, otherwise the lowercased one; still ambiguous means no match.
+        """
+        email = (username or "").strip()
+        matches = list(self.filter(email__iexact=email)[:3])
+        if len(matches) == 1:
+            return matches[0]
+        for wanted in (email, email.lower()):
+            for user in matches:
+                if user.email == wanted:
+                    return user
+        raise self.model.DoesNotExist
 
     def create_user(
         self,
@@ -29,7 +54,7 @@ class UserManager(BaseUserManager):
         """Create and return a regular user."""
         if not email:
             raise ValueError("Email is required")
-        email = self.normalize_email(email)
+        email = normalize_email_address(email)
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)
@@ -67,6 +92,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
     terms_version = models.CharField(max_length=50, blank=True)
 
+    # Bumped on password change and account deletion: every JWT issued before then
+    # (access and refresh, on all devices) stops working.
+    token_version = models.PositiveIntegerField(default=0)
+
     # Timestamps
     deleted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -94,6 +123,29 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self) -> str:
         return f"{self.email} ({self.role})"
+
+    def save(self, *args, **kwargs) -> None:
+        """Store the email in canonical (lowercase) form on every save path, admin included."""
+        if self.email:
+            self.email = normalize_email_address(self.email)
+        super().save(*args, **kwargs)
+
+    def set_password(self, raw_password: str | None) -> None:
+        """Change the password and, for an existing account, end its other sessions.
+
+        Covers every path (reset link, Django admin, shell); the new version is stored
+        with the next full ``save()``. Callers saving with ``update_fields`` use
+        ``revoke_tokens()`` instead.
+        """
+        super().set_password(raw_password)
+        if not self._state.adding:
+            self.token_version += 1
+
+    def revoke_tokens(self) -> None:
+        """End every session of this user: all previously issued JWTs become invalid."""
+        self.token_version = models.F("token_version") + 1
+        self.save(update_fields=["token_version", "updated_at"])
+        self.refresh_from_db(fields=["token_version"])
 
     # --- Role helpers ---
 
@@ -158,6 +210,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             self.email = f"deleted-{self.id}@deleted.invalid"
             self.display_name = ""
             self.set_unusable_password()
+            self.token_version += 1
             self.is_active = False
             self.is_deleted = True
             self.deleted_at = now

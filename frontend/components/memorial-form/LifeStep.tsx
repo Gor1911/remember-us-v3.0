@@ -2,7 +2,7 @@ import { CloseIcon, PlusIcon } from '@/components/ui/icons';
 import { BTN_SECONDARY, CARD, ERROR_TEXT, FOCUS, HINT } from '@/components/ui/styles';
 import { describedById, Input } from './FormFields';
 import {
-  MAX_LIFE_ROWS, newKey,
+  MAX_LIFE_ROWS, MIN_DATE, newKey, todayLocal,
   type AwardRow, type FormState, type TimelineRow,
 } from './formTypes';
 
@@ -138,7 +138,7 @@ export const LifeStep = ({ form, onChange, errors }: LifeStepProps) => {
                     <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-3">
                       <Input
                         id={`${id}-date`} type="date" value={r.date} ariaLabel={`Honor ${i + 1}: date awarded (optional)`}
-                        max={new Date().toISOString().slice(0, 10)}
+                        min={form.birth_date || MIN_DATE} max={todayLocal()}
                         onChange={(v) => setAwards(update(form.awards, r.key, { date: v }))}
                       />
                       <Input
