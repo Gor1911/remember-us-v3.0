@@ -26,7 +26,7 @@ if (s3Host) remotePatterns.push({ protocol: "https", hostname: s3Host, pathname:
 
 // Routes that are NOT memorial slugs (single-segment top-level paths).
 const NON_MEMORIAL =
-  'example|terms|privacy|dashboard|memorial|forgot-password|reset-password|q|success|_next|images|api|media|favicon.ico|robots.txt|sitemap.xml';
+  'example|terms|privacy|cookies|dashboard|memorial|forgot-password|reset-password|q|success|_next|images|api|media|favicon.ico|robots.txt|sitemap.xml';
 
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },

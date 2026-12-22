@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useModal } from '@/app/context/ModalContext';
 import { useAuth } from '@/app/hooks/useAuth';
 import { FOCUS } from '@/components/ui/styles';
+import { BRAND_NAME } from '@/components/brand';
 
 const NAV_LINKS: { label: string; href: string }[] = [
   { label: 'How it works', href: '/#how-it-works' },
@@ -64,7 +65,7 @@ export function Header({ overlay = false }: HeaderProps) {
           href="/"
           className={`type-wordmark whitespace-nowrap no-underline text-ink rounded-sm ${FOCUS}`}
         >
-          Remember US
+          {BRAND_NAME}
         </Link>
 
         <nav className="hidden lg:flex items-center" aria-label="Main">

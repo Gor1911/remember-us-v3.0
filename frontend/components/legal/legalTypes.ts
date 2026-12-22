@@ -19,9 +19,8 @@ export interface LegalDocument {
   sections: LegalSection[];
   /** Closing paragraphs after the numbered sections (e.g. an "Important notice"). */
   closingNote?: string[];
+  /** Links to companion documents, shown under the dates (keeps verbatim legal text untouched). */
+  related?: { label: string; href: string }[];
 }
 
 export const PLACEHOLDER_BODY = '[Placeholder — this section will be provided by legal counsel.]';
-
-export const DRAFT_NOTICE =
-  'Draft — placeholder text. This document has not been reviewed by legal counsel and is not yet in effect.';

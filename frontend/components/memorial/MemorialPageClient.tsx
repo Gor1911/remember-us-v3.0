@@ -8,9 +8,11 @@ import { useAuthContext } from '@/app/context/AuthContext';
 import { MemorialProfile } from '@/components/memorial/profile/MemorialProfile';
 import { toMemorialView } from '@/components/memorial/profile/toMemorialView';
 import { ReportButton } from '@/components/memorial/ReportButton';
+import { CookieSettingsButton } from '@/components/consent/CookieSettingsButton';
 import { StateBadge } from '@/components/memorial/StateBadge';
 import { BTN_SM_DARK, FOCUS } from '@/components/ui/styles';
 import { LoadingScreen, ModerationScreen, NotFoundScreen } from '@/components/memorial/MemorialStatusScreens';
+import { BRAND_NAME } from '@/components/brand';
 
 interface MemorialPageClientProps {
   slug: string;
@@ -72,10 +74,15 @@ export function MemorialPageClient({ slug, initial }: MemorialPageClientProps) {
           <p className="type-caption text-muted">
             Kept by{' '}
             <Link href="/" className={`text-muted hover:text-ink underline underline-offset-4 decoration-ink/20 rounded-sm ${FOCUS}`}>
-              Remember US
+              {BRAND_NAME}
             </Link>
           </p>
-          <ReportButton slug={memorial.slug} />
+          <div className="flex items-center gap-x-6">
+            <CookieSettingsButton
+              className={`min-h-[44px] px-2 -mx-2 rounded-sm type-caption text-muted underline underline-offset-4 decoration-ink/25 transition-colors hover:text-ink hover:decoration-ink/50 ${FOCUS}`}
+            />
+            <ReportButton slug={memorial.slug} />
+          </div>
         </div>
       </footer>
     </div>

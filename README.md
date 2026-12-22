@@ -1,6 +1,8 @@
-# Remember US v3.0
+# Empire of Legacy
 
-Premium closed digital memorial platform. Dark aesthetic, Apple-style design.
+*A Legacy Beyond Time.* Every Life. A Lasting Legacy.
+
+Premium closed digital memorial platform (formerly "Remember US"). Warm stone design system.
 Access is QR-only — no public indexing, no social features.
 
 ---

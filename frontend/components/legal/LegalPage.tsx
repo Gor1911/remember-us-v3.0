@@ -1,19 +1,22 @@
+import Link from 'next/link';
 import { ModalProvider } from '@/app/context/ModalContext';
 import { Header } from '@/components/landing/Header';
 import { Footer } from '@/components/landing/Footer';
 import { CreateMemorialModal } from '@/components/landing/CreateMemorialModal';
 import { LegalSectionBody } from '@/components/legal/LegalBlocks';
 import type { LegalDocument } from '@/components/legal/legalTypes';
-import { EYEBROW, FOCUS, NOTICE_WARN, PAGE, TILE } from '@/components/ui/styles';
+import { EYEBROW, FOCUS, LINK, NOTICE_WARN, PAGE, TILE } from '@/components/ui/styles';
 
 interface LegalPageProps {
   doc: LegalDocument;
   /** Optional warning shown above the contents, e.g. while a document is still a draft. */
   notice?: string;
+  /** Optional interactive block under the notice (e.g. the cookie settings button). */
+  actions?: React.ReactNode;
 }
 
 /** Calm long-read for legal documents: a ~720px measure on the canvas. */
-export const LegalPage = ({ doc, notice }: LegalPageProps) => (
+export const LegalPage = ({ doc, notice, actions }: LegalPageProps) => (
   <ModalProvider>
     <Header />
     <main id="main" className={`${PAGE} md:pt-32 md:pb-28`}>
@@ -23,12 +26,25 @@ export const LegalPage = ({ doc, notice }: LegalPageProps) => (
           {doc.effectiveDate && <>Effective: {doc.effectiveDate} · </>}
           Last updated: {doc.lastUpdated ?? '—'}
         </p>
+        {doc.related && (
+          <p className="mt-2 type-caption text-muted">
+            See also:{' '}
+            {doc.related.map((r, i) => (
+              <span key={r.href}>
+                {i > 0 && ' · '}
+                <Link href={r.href} className={LINK}>{r.label}</Link>
+              </span>
+            ))}
+          </p>
+        )}
 
         {notice && (
           <div role="note" className={`${NOTICE_WARN} mt-8 font-medium`}>
             {notice}
           </div>
         )}
+
+        {actions && <div className="mt-8">{actions}</div>}
 
         <nav aria-label="Table of contents" className={`${TILE} mt-10`}>
           <h2 className={`${EYEBROW} mb-4`}>Contents</h2>

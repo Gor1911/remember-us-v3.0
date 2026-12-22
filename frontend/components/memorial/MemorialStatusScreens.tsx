@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { BookIcon, ClockIcon, LockIcon } from '@/components/ui/icons';
 import { CARD, LINK } from '@/components/ui/styles';
+import { BRAND_NAME } from '@/components/brand';
 
 interface ModerationScreenProps {
   state: string;
@@ -19,7 +20,7 @@ const StatusCard = ({ icon, title, children }: StatusCardProps) => (
       <span className="grid place-items-center w-14 h-14 rounded-full bg-soft mb-6" aria-hidden="true">{icon}</span>
       <h1 className="type-card-heading text-balance">{title}</h1>
       <div className="type-body text-muted mt-3 max-w-[360px] text-pretty flex flex-col gap-3">{children}</div>
-      <Link href="/" className={`type-caption mt-8 ${LINK}`}>What is Remember US?</Link>
+      <Link href="/" className={`type-caption mt-8 ${LINK}`}>What is {BRAND_NAME}?</Link>
     </div>
   </main>
 );

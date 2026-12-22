@@ -1,5 +1,5 @@
 #!/bin/bash
-# Release script for Remember US v3.0 — runs on the VPS.
+# Release script for Empire of Legacy — runs on the VPS.
 # Called by CI after images are pushed to GHCR; also usable by hand for rollback:
 #   cd /opt/remember-us/infra && bash deploy.sh <commit-sha>
 set -euo pipefail
@@ -32,7 +32,7 @@ if [ -n "$PREVIEW_AUTH" ]; then
     # Written in place (not mv) so the file bind-mounted into nginx keeps its inode.
     printf '%s:%s\n' "$preview_user" "$(printf '%s' "$preview_pass" | openssl passwd -apr1 -stdin)" > .htpasswd
     chmod 644 .htpasswd  # read by the nginx worker user inside the container
-    export NGINX_AUTH_BASIC="Remember US preview"
+    export NGINX_AUTH_BASIC="Empire of Legacy preview"
     echo "==> Private preview: site closed with basic auth (user: $preview_user)"
 else
     [ -f .htpasswd ] || : > .htpasswd

@@ -1,4 +1,5 @@
 import type { PackageType } from '@/app/lib/types';
+import { BRAND_NAME } from '@/components/brand';
 
 /** Marketing copy for the plans. Prices are confirmed by the API (`payments.plans()`). */
 export interface PlanCopy {
@@ -39,7 +40,7 @@ export const PLANS: PlanCopy[] = [
 
 export const PRICE_NOTE = 'One-time payment. No hidden fees. Lifetime access*';
 export const LIFETIME_FOOTNOTE =
-  '*For as long as Remember US operates. Download a full archive at any time.';
+  `*For as long as ${BRAND_NAME} operates. Download a full archive at any time.`;
 
 export const AI_CONSENT_TEXT =
   'I confirm I have the right to use the portrait photo and agree to it being animated with AI.';
