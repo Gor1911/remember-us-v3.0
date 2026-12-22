@@ -62,11 +62,14 @@ $DC run --rm backend python manage.py migrate --noinput
 echo "==> Starting containers..."
 $DC up -d --no-build --remove-orphans
 
-# nginx resolves the backend/frontend upstreams only when it loads its config. The recreated
-# containers may get new IPs on the docker network, and a running nginx would keep proxying
-# to the old ones (502). A reload re-resolves them without dropping connections.
-echo "==> Reloading nginx..."
-$DC exec -T nginx nginx -s reload || $DC restart nginx
+# Recreate nginx on every deploy (about a second of downtime):
+# - its config is a template that the image renders into conf.d only when the container starts,
+#   so neither `nginx -s reload` nor an unchanged compose file would apply a new nginx.conf;
+# - a recreated bind mount also follows nginx.conf if the copy replaced the file (new inode);
+# - it resolves the backend/frontend upstreams again: the recreated containers may have new IPs
+#   on the docker network, and a running nginx would keep proxying to the old ones (502).
+echo "==> Recreating nginx..."
+$DC up -d --no-build --no-deps --force-recreate nginx
 
 echo "==> Smoke check..."
 CURL_AUTH=()
