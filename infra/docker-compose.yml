@@ -103,6 +103,9 @@ services:
       - ./.htpasswd:/etc/nginx/.htpasswd:ro
       - static_files:/app/staticfiles:ro
       - media_files:/app/mediafiles:ro
+      # TLS: certbot runs on the host (webroot mode); nginx serves its challenges and reads the certs
+      - /var/www/certbot:/var/www/certbot:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     depends_on:
       - backend
       - frontend
