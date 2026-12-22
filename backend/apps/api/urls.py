@@ -8,6 +8,7 @@ from apps.consent.views import consent_create
 from apps.payments.views import PaymentViewSet, webhook_view
 from apps.reports.views import ReportViewSet
 
+from .auth import VersionedTokenObtainPairSerializer, VersionedTokenRefreshSerializer
 from .page_actions import PageAccessViewSet, PageAdminViewSet, QRResolveViewSet
 from .views import AuthViewSet, MediaFileViewSet, MemorialPageViewSet
 
@@ -16,12 +17,14 @@ class ThrottledTokenObtainPairView(TokenObtainPairView):
     """Token obtain endpoint limited by the `auth` throttle scope."""
 
     throttle_scope = "auth"
+    serializer_class = VersionedTokenObtainPairSerializer
 
 
 class ThrottledTokenRefreshView(TokenRefreshView):
     """Token refresh endpoint limited by the `auth` throttle scope."""
 
     throttle_scope = "auth"
+    serializer_class = VersionedTokenRefreshSerializer
 
 
 # Auth
@@ -30,6 +33,7 @@ auth_password_reset = AuthViewSet.as_view({"post": "password_reset"}, throttle_s
 auth_password_reset_confirm = AuthViewSet.as_view(
     {"post": "password_reset_confirm"}, throttle_scope="auth"
 )
+auth_logout = AuthViewSet.as_view({"post": "logout"}, throttle_scope="auth")
 auth_me = AuthViewSet.as_view({"get": "me"})
 auth_me_delete = AuthViewSet.as_view({"post": "delete_account"}, throttle_scope="auth")
 
@@ -86,6 +90,7 @@ urlpatterns = [
         auth_password_reset_confirm,
         name="auth-password-reset-confirm",
     ),
+    path("auth/logout/", auth_logout, name="auth-logout"),
     path("auth/me/", auth_me, name="auth-me"),
     path("auth/me/delete/", auth_me_delete, name="auth-me-delete"),
     path("auth/token/", ThrottledTokenObtainPairView.as_view(), name="token-obtain"),
