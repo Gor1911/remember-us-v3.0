@@ -81,7 +81,13 @@ PUBLIC_SCHEME="$(sed -n 's/^PUBLIC_SCHEME=//p' .env.prod | tail -n 1 | tr -d '\r
 if [ "$PUBLIC_SCHEME" = "https" ] && [ -n "$PUBLIC_HOST" ]; then
     BASE_URL="https://$PUBLIC_HOST"
     CURL_AUTH+=(--resolve "$PUBLIC_HOST:443:127.0.0.1")
-    code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)"
+    # Retried: nginx was just recreated and may still be starting.
+    code=""
+    for _ in $(seq 1 30); do
+        code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost/ || true)"
+        [ "$code" = "301" ] && break
+        sleep 2
+    done
     if [ "$code" != "301" ]; then
         echo "[!] http://localhost/ answered $code (expected a 301 to https)" >&2
         exit 1
