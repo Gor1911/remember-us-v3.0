@@ -55,5 +55,5 @@ export const CIVILIAN_EXAMPLE_VIEW: MemorialView = {
     { label: 'Family', value: 'Wife of Thomas · mother of two · grandmother of five' },
   ],
   awards: [],
-  qr: { src: '/images/qr-example.svg', unoptimized: true },
+  qr: { src: '/images/qr-example-civilian.svg', unoptimized: true },
 };
