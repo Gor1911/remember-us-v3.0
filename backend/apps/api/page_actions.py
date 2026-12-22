@@ -139,7 +139,7 @@ class PageAccessViewSet(viewsets.ViewSet):
             raise ValidationError({"format": "Use png or svg."})
         response = HttpResponse(body, content_type=content_type)
         response["Content-Disposition"] = (
-            f'attachment; filename="remember-us-qr-{qr.page.slug}.{fmt}"'
+            f'attachment; filename="empire-of-legacy-qr-{qr.page.slug}.{fmt}"'
         )
         response["Cache-Control"] = "private, no-store"
         return response

@@ -23,7 +23,7 @@ def _send_confirmation(payment: Payment) -> None:
     plan = PLANS.get(payment.package)
     try:
         send_mail(
-            subject="Your Remember US payment is confirmed",
+            subject="Your Empire of Legacy payment is confirmed",
             message=(
                 f"Thank you. We received your one-time payment for the "
                 f"{plan.name if plan else payment.package} package "

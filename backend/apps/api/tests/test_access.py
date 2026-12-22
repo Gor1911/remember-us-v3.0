@@ -126,7 +126,7 @@ class TestQrManagement:
         png = client.get(url(active_page, "qr/download/?format=png"))
         assert png.status_code == 200 and png["Content-Type"] == "image/png"
         assert png.content.startswith(b"\x89PNG")
-        assert f"remember-us-qr-{active_page.slug}.png" in png["Content-Disposition"]
+        assert f"empire-of-legacy-qr-{active_page.slug}.png" in png["Content-Disposition"]
         svg = client.get(url(active_page, "qr/download/?format=svg"))
         assert svg["Content-Type"] == "image/svg+xml" and b"<svg" in svg.content
         assert svg["Content-Disposition"].startswith("attachment")

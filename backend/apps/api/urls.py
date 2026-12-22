@@ -4,6 +4,7 @@ from __future__ import annotations
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from apps.consent.views import consent_create
 from apps.payments.views import PaymentViewSet, webhook_view
 from apps.reports.views import ReportViewSet
 
@@ -124,6 +125,9 @@ urlpatterns = [
     path("pages/<str:slug>/qr/rotate/", qr_rotate, name="qr-rotate"),
     path("pages/<str:slug>/qr/download/", qr_download, name="qr-download"),
     path("qr/<str:token>/", qr_resolve, name="qr-resolve"),
+
+    # --- Cookie consent log (public, anonymous) ---
+    path("consent/", consent_create, name="consent-create"),
 
     # --- Payments ---
     path("payments/plans/", payment_plans, name="payment-plans"),
