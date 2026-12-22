@@ -96,9 +96,11 @@ jobs:
             ${{ env.IMAGE }}:latest
           # Links the GHCR package to this repo so the deploy job's token can pull it.
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          # PUBLIC_SCHEME: http until HTTPS is set up, then https (unset = http).
           build-args: |
-            NEXT_PUBLIC_API_URL=http://${{ vars.PUBLIC_HOST }}/api/v1
+            NEXT_PUBLIC_API_URL=${{ vars.PUBLIC_SCHEME || 'http' }}://${{ vars.PUBLIC_HOST }}/api/v1
             NEXT_PUBLIC_MEDIA_HOST=${{ vars.PUBLIC_HOST }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.PUBLIC_SCHEME || 'http' }}://${{ vars.PUBLIC_HOST }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 

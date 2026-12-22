@@ -76,8 +76,9 @@ services:
       context: ../frontend
       dockerfile: Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: http://${PUBLIC_HOST:-localhost}/api/v1
+        NEXT_PUBLIC_API_URL: ${PUBLIC_SCHEME:-http}://${PUBLIC_HOST:-localhost}/api/v1
         NEXT_PUBLIC_MEDIA_HOST: ${PUBLIC_HOST:-localhost}
+        NEXT_PUBLIC_SITE_URL: ${PUBLIC_SCHEME:-http}://${PUBLIC_HOST:-localhost}
         BACKEND_INTERNAL_URL: http://backend:8000
         BACKEND_MEDIA_HOST: backend
         BACKEND_MEDIA_PORT: "8000"
