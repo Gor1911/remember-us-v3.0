@@ -9,6 +9,19 @@ import {
 } from './formTypes';
 import { createPayload, syncMedia, updatePayload } from './memorialSave';
 
+export interface SavedResult {
+  warning: string;
+  /** The save also sent the memorial back to review (a draft returned by a reviewer). */
+  resubmitted: boolean;
+}
+
+/**
+ * A draft that has been paid for or published before was sent back by a reviewer: saving the
+ * owner's fixes must put it back in the review queue, or it waits in draft for nobody.
+ */
+const needsResubmit = (p: MemorialPageDetail) =>
+  p.state === 'draft' && (!!p.is_paid || !!p.has_published_version);
+
 export interface CreatedResult {
   submitted: boolean;
   warning: string;
@@ -32,7 +45,8 @@ export function useMemorialForm(isAdmin: boolean) {
   const [apiError, setApiError]         = useState('');
   const [created, setCreated]           = useState<CreatedResult | null>(null);
   /** Edit flow: set after a successful save (warning text, possibly empty). */
-  const [saved, setSaved]               = useState<{ warning: string } | null>(null);
+  const [saved, setSaved]               = useState<SavedResult | null>(null);
+  const resubmitOnSave = useRef(false);
   /** Slug of the draft once it exists (non-admins then pick a plan). */
   const [draftSlug, setDraftSlug]       = useState<string | null>(null);
   const [draftWarning, setDraftWarning] = useState('');
@@ -48,6 +62,7 @@ export function useMemorialForm(isAdmin: boolean) {
 
   /** Edit flow: fill the form from the stored memorial. */
   const load = useCallback((p: MemorialPageDetail) => {
+    resubmitOnSave.current = needsResubmit(p);
     setForm(formFromPage(p));
     const main = p.media_files.find((m) => m.is_primary_portrait) ?? null;
     setPortraitState(main ? { id: main.id, preview: main.file_url } : null);
@@ -159,10 +174,19 @@ export function useMemorialForm(isAdmin: boolean) {
       return;
     }
     const problems = await syncMedia({ slug, portrait, photos, removedIds, onStatus: setUploadStatus });
+
+    let resubmitted = false;
+    if (resubmitOnSave.current && !isAdmin) {
+      setUploadStatus('Sending for review…');
+      const sub = await pages.submit(slug);
+      resubmitted = sub.success;
+      if (sub.success) resubmitOnSave.current = false;
+      else problems.push(`We saved your changes but couldn’t send them for review (${sub.error}). Use “Resubmit for review” on your memorials page.`);
+    }
     setUploadStatus('');
     setSubmitting(false);
-    setSaved({ warning: problems.join(' ') });
-  }, [form, portrait, photos, removedIds, submitting]);
+    setSaved({ warning: problems.join(' '), resubmitted });
+  }, [form, portrait, photos, removedIds, submitting, isAdmin]);
 
   return {
     step, setStep, form, setForm, set, photos, addPhotos, removePhoto,

@@ -10,15 +10,22 @@ const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 interface Stored {
   form: FormState;
   savedAt: number;
+  /** Id of the account that wrote the draft; another account never sees it. */
+  owner: string;
 }
 
-function read(): Stored | null {
+function read(owner: string): Stored | null {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Stored;
-    if (!parsed?.form || Date.now() - parsed.savedAt > MAX_AGE_MS) return null;
-    return { form: { ...EMPTY_FORM, ...parsed.form }, savedAt: parsed.savedAt };
+    const parsed = JSON.parse(raw) as Partial<Stored>;
+    if (!parsed?.form || parsed.owner !== owner) {
+      // Someone else's (or an unowned pre-fix) draft: drop it rather than show it.
+      window.localStorage.removeItem(KEY);
+      return null;
+    }
+    if (typeof parsed.savedAt !== 'number' || Date.now() - parsed.savedAt > MAX_AGE_MS) return null;
+    return { form: { ...EMPTY_FORM, ...parsed.form }, savedAt: parsed.savedAt, owner };
   } catch {
     return null;
   }
@@ -34,10 +41,16 @@ const isEmpty = (f: FormState) =>
  * This is a Functional storage item: it runs only while the visitor allows Functional cookies.
  * Withdrawing that consent deletes the stored draft (see consentCategories.ts STORAGE_REGISTRY).
  */
-export function useDraftAutosave(form: FormState, restore: (f: FormState) => void, enabled: boolean) {
+export function useDraftAutosave(
+  form: FormState,
+  restore: (f: FormState) => void,
+  enabled: boolean,
+  /** Signed-in user's id; nothing is read or written until it is known. */
+  ownerId: string | null,
+) {
   const { has } = useConsent();
   const allowed = has('functional');
-  const active = enabled && allowed;
+  const active = enabled && allowed && !!ownerId;
   const [restoredAt, setRestoredAt] = useState<number | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const ready = useRef(false);
@@ -45,14 +58,14 @@ export function useDraftAutosave(form: FormState, restore: (f: FormState) => voi
   // Restore once, on mount.
   useEffect(() => {
     if (!active) { ready.current = false; return; }
-    const stored = read();
+    const stored = read(ownerId as string);
     if (stored && !isEmpty(stored.form)) {
       restore(stored.form);
       setRestoredAt(stored.savedAt);
     }
     ready.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
+  }, [active, ownerId]);
 
   // Save, debounced.
   useEffect(() => {
@@ -63,7 +76,9 @@ export function useDraftAutosave(form: FormState, restore: (f: FormState) => voi
           window.localStorage.removeItem(KEY);
         } else {
           const now = Date.now();
-          window.localStorage.setItem(KEY, JSON.stringify({ form, savedAt: now } satisfies Stored));
+          window.localStorage.setItem(
+            KEY, JSON.stringify({ form, savedAt: now, owner: ownerId as string } satisfies Stored),
+          );
           setSavedAt(now);
         }
       } catch {
@@ -71,7 +86,7 @@ export function useDraftAutosave(form: FormState, restore: (f: FormState) => voi
       }
     }, 600);
     return () => window.clearTimeout(t);
-  }, [form, active]);
+  }, [form, active, ownerId]);
 
   const clear = () => {
     try { window.localStorage.removeItem(KEY); } catch { /* nothing to clear */ }

@@ -27,7 +27,7 @@ export default function NewMemorialPage() {
   const f = useMemorialForm(isAdmin);
   const { form, photos, portrait } = f;
   // Keep unsent text in this browser until the draft exists on the server.
-  const autosave = useDraftAutosave(form, f.setForm, !f.draftSlug && !f.created);
+  const autosave = useDraftAutosave(form, f.setForm, !f.draftSlug && !f.created, user?.id ?? null);
 
   useEffect(() => {
     if (!loading && !isAuthenticated) router.replace('/');

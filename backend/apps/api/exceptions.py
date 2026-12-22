@@ -26,6 +26,17 @@ class AlreadyPaid(exceptions.APIException):
     default_code = "already_paid"
 
 
+class PaymentInProgress(exceptions.APIException):
+    """409: an earlier checkout of this page is completed and its payment is being confirmed."""
+
+    status_code = 409
+    default_detail = (
+        "A payment for this memorial is already being processed. "
+        "Refresh the page in a minute."
+    )
+    default_code = "payment_in_progress"
+
+
 class PaymentsUnavailable(exceptions.APIException):
     """503: Stripe is not configured or unreachable."""
 
