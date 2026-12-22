@@ -23,6 +23,8 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.audit.utils import log_action
 from apps.media.models import MediaFile, MediaType
@@ -70,7 +72,7 @@ class AuthViewSet(viewsets.ViewSet):
 
     def get_permissions(self):
         """Registration and password reset are open; everything else requires a login."""
-        if self.action in ("register", "password_reset", "password_reset_confirm"):
+        if self.action in ("register", "password_reset", "password_reset_confirm", "logout"):
             return [AllowAny()]
         return [IsAuthenticated()]
 
@@ -148,6 +150,23 @@ class AuthViewSet(viewsets.ViewSet):
             raise ValidationError({"password": list(exc.messages)}) from None
         user.set_password(password)
         user.save(update_fields=["password"])
+        # A reset usually means the account may be compromised: sign out every device.
+        user.revoke_tokens()
+        return success(None)
+
+    @action(detail=False, methods=["post"])
+    def logout(self, request: Request) -> Response:
+        """Blacklist the given refresh token. Always 200, also for unknown or expired tokens.
+
+        Open to anonymous calls: the access token may already have expired, and holding
+        the refresh token is proof enough to end its own session.
+        """
+        refresh = request.data.get("refresh")
+        if isinstance(refresh, str) and refresh:
+            try:
+                RefreshToken(refresh).blacklist()
+            except TokenError:
+                pass
         return success(None)
 
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
