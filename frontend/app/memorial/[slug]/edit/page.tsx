@@ -21,6 +21,12 @@ const WIDE = 'w-[min(100%-32px,1064px)] mx-auto';
 function saveNotice(page: MemorialPageDetail, isAdmin: boolean): string {
   if (isAdmin) return 'You are editing as an administrator: changes are saved without a new review.';
   const live = page.state === 'active' || page.has_published_version;
+  const returned = page.state === 'draft' && (page.is_paid || page.has_published_version);
+  if (returned) {
+    return live
+      ? 'Saving sends your changes back for review. Guests keep seeing the last approved version until then.'
+      : 'Saving sends the memorial back for review. Nothing is shared until it has been approved.';
+  }
   if (live) {
     return 'Guests keep seeing the memorial as it is now. Your changes appear once they have been reviewed.';
   }
@@ -100,9 +106,13 @@ export default function EditMemorialPage() {
           <p className="type-body text-muted text-pretty">
             {isAdmin
               ? `${name}’s memorial is updated.`
-              : live
-                ? `Guests still see ${name}’s memorial as before. Your changes will appear once they have been reviewed.`
-                : `${name}’s memorial is updated.`}
+              : f.saved.resubmitted
+                ? live
+                  ? `Your changes are sent for review. Guests still see ${name}’s memorial as before until they are approved.`
+                  : `${name}’s memorial is sent for review. Nothing is shared until it has been approved.`
+                : live
+                  ? `Guests still see ${name}’s memorial as before. Your changes will appear once they have been reviewed.`
+                  : `${name}’s memorial is updated.`}
           </p>
           {f.saved.warning && <p role="alert" className={`${NOTICE_WARN} w-full text-left`}>{f.saved.warning}</p>}
           <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">

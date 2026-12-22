@@ -79,40 +79,62 @@ async function safeFetch(url: string, init: RequestInit): Promise<Response | nul
 const NETWORK_ERROR = fail('Network error — check your connection', 'NETWORK_ERROR');
 
 // ─── Token refresh (single-flight, handles rotating refresh tokens) ───────────
+//
+// Refresh tokens are single-use: the server blacklists one as soon as it is rotated. Open tabs
+// share the tokens in localStorage, so a refresh is serialised across tabs with the Web Locks
+// API, and a tab that finds the token already rotated by another tab simply uses the new one.
+
+const REFRESH_LOCK = 'eol-token-refresh';
 
 let refreshing: Promise<boolean> | null = null;
+
+async function rotate(current: string): Promise<boolean> {
+  // Another tab rotated it while this one waited for the lock: nothing to do.
+  const latest = storage.refresh;
+  if (latest && latest !== current) return true;
+
+  const res = await safeFetch(`${BASE}/auth/token/refresh/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh: current }),
+  });
+  if (res?.ok) {
+    try {
+      const data = await res.json() as { access?: string; refresh?: string };
+      if (data.access) {
+        // ROTATE_REFRESH_TOKENS: store the new refresh, fall back to the old one
+        storage.set({ access: data.access, refresh: data.refresh ?? current });
+        return true;
+      }
+    } catch { /* fall through */ }
+  }
+  // Only a definitive auth rejection should end the session, not a network blip
+  if (res && res.status !== 401 && res.status !== 400 && res.status !== 403) return false;
+  if (res) {
+    // Lost a race with a tab that has no Web Locks support: keep its fresh tokens.
+    const now = storage.refresh;
+    if (now && now !== current) return true;
+    storage.clear();
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  }
+  return false;
+}
 
 function refreshTokens(): Promise<boolean> {
   if (refreshing) return refreshing;
   const current = storage.refresh;
   if (!current) return Promise.resolve(false);
 
-  refreshing = (async () => {
-    const res = await safeFetch(`${BASE}/auth/token/refresh/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh: current }),
-    });
-    if (res?.ok) {
-      try {
-        const data = await res.json() as { access?: string; refresh?: string };
-        if (data.access) {
-          // ROTATE_REFRESH_TOKENS: store the new refresh, fall back to the old one
-          storage.set({ access: data.access, refresh: data.refresh ?? current });
-          return true;
-        }
-      } catch { /* fall through */ }
-    }
-    // Only a definitive auth rejection should end the session, not a network blip
-    if (res && res.status !== 401 && res.status !== 400 && res.status !== 403) return false;
-    if (res) {
-      storage.clear();
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
-    }
-    return false;
-  })().finally(() => { refreshing = null; });
-
-  return refreshing;
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  // The lock is held until rotate() settles (the callback returns its promise).
+  const run = locks
+    ? new Promise<boolean>((resolve, reject) => {
+        locks.request(REFRESH_LOCK, () => rotate(current).then(resolve, reject)).catch(reject);
+      })
+    : rotate(current);
+  const pending = run.finally(() => { refreshing = null; });
+  refreshing = pending;
+  return pending;
 }
 
 // ─── Core fetch with auto token-refresh ───────────────────────────────────────
@@ -195,7 +217,19 @@ export const auth = {
       body: JSON.stringify({ uid, token, password }),
     }),
 
-  logout: () => storage.clear(),
+  /** Ends this session on the server too (the refresh token is blacklisted), then forgets it here. */
+  logout: () => {
+    const refresh = storage.refresh;
+    storage.clear();
+    if (!refresh) return;
+    // Fire and forget: signing out must never wait for, or fail on, the network.
+    void safeFetch(`${BASE}/auth/logout/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+      keepalive: true,
+    });
+  },
 };
 
 // ─── Binary download (owner/admin archive) ────────────────────────────────────
