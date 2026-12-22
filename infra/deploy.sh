@@ -62,6 +62,12 @@ $DC run --rm backend python manage.py migrate --noinput
 echo "==> Starting containers..."
 $DC up -d --no-build --remove-orphans
 
+# nginx resolves the backend/frontend upstreams only when it loads its config. The recreated
+# containers may get new IPs on the docker network, and a running nginx would keep proxying
+# to the old ones (502). A reload re-resolves them without dropping connections.
+echo "==> Reloading nginx..."
+$DC exec -T nginx nginx -s reload || $DC restart nginx
+
 echo "==> Smoke check..."
 CURL_AUTH=()
 [ -n "$PREVIEW_AUTH" ] && CURL_AUTH=(-u "$PREVIEW_AUTH")
