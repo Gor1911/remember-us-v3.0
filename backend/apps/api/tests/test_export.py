@@ -34,7 +34,7 @@ def test_owner_exports_any_state(api_client, owner, draft_page):
     resp = c.get(f"/api/v1/pages/{draft_page.slug}/export/")
     assert resp.status_code == 200
     assert resp["Content-Type"] == "application/zip"
-    assert f'filename="remember-us-{draft_page.slug}.zip"' in resp["Content-Disposition"]
+    assert f'filename="empire-of-legacy-{draft_page.slug}.zip"' in resp["Content-Disposition"]
     zf = open_zip(resp)
     names = zf.namelist()
     assert "memorial.json" in names and "qr.png" in names

@@ -108,9 +108,9 @@ class AuthViewSet(viewsets.ViewSet):
             link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?uid={uid}&token={token}"
             try:
                 send_mail(
-                    subject="Reset your Remember US password",
+                    subject="Reset your Empire of Legacy password",
                     message=(
-                        "We received a request to reset your Remember US password.\n\n"
+                        "We received a request to reset your Empire of Legacy password.\n\n"
                         f"Open this link to choose a new password:\n{link}\n\n"
                         "If you did not request this, you can ignore this email."
                     ),
@@ -341,7 +341,7 @@ class MemorialPageViewSet(viewsets.ViewSet):
         return FileResponse(
             archive,
             as_attachment=True,
-            filename=f"remember-us-{page.slug}.zip",
+            filename=f"empire-of-legacy-{page.slug}.zip",
             content_type="application/zip",
         )
 

@@ -42,6 +42,7 @@ LOCAL_APPS = [
     "apps.audit",
     "apps.payments",
     "apps.reports",
+    "apps.consent",
     "apps.api",
 ]
 
@@ -145,6 +146,7 @@ REST_FRAMEWORK = {
         "scan": "30/min",
         "auth": "10/min",
         "report": "5/hour",
+        "consent": "30/hour",
     },
     # `?format=` is used by the QR download endpoint (png|svg), not for renderer selection.
     "URL_FORMAT_OVERRIDE": None,
@@ -221,7 +223,7 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Remember US <no-reply@example.com>")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Empire of Legacy <no-reply@example.com>")
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 3  # seconds
 
 # --- External APIs ---
