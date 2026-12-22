@@ -71,7 +71,23 @@ $DC exec -T nginx nginx -s reload || $DC restart nginx
 echo "==> Smoke check..."
 CURL_AUTH=()
 [ -n "$PREVIEW_AUTH" ] && CURL_AUTH=(-u "$PREVIEW_AUTH")
-for url in http://localhost/ http://localhost/admin/login/; do
+# With PUBLIC_SCHEME=https, port 80 only redirects: check the site through the host's :443
+# (the same path browsers take) and pin the domain to this machine.
+PUBLIC_HOST="$(sed -n 's/^PUBLIC_HOST=//p' .env.prod | tail -n 1 | tr -d '\r"')"
+PUBLIC_SCHEME="$(sed -n 's/^PUBLIC_SCHEME=//p' .env.prod | tail -n 1 | tr -d '\r"')"
+if [ "$PUBLIC_SCHEME" = "https" ] && [ -n "$PUBLIC_HOST" ]; then
+    BASE_URL="https://$PUBLIC_HOST"
+    CURL_AUTH+=(--resolve "$PUBLIC_HOST:443:127.0.0.1")
+    code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)"
+    if [ "$code" != "301" ]; then
+        echo "[!] http://localhost/ answered $code (expected a 301 to https)" >&2
+        exit 1
+    fi
+    echo "    OK  http redirects to https (301)"
+else
+    BASE_URL="http://localhost"
+fi
+for url in "$BASE_URL/" "$BASE_URL/admin/login/"; do
     ok=""
     for _ in $(seq 1 30); do
         if curl -fsS -o /dev/null ${CURL_AUTH[@]+"${CURL_AUTH[@]}"} "$url"; then ok=1; break; fi
@@ -87,7 +103,9 @@ for url in http://localhost/ http://localhost/admin/login/; do
 done
 
 if [ -n "$PREVIEW_AUTH" ]; then
-    code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)"
+    resolve=()
+    [ "$BASE_URL" != "http://localhost" ] && resolve=(--resolve "$PUBLIC_HOST:443:127.0.0.1")
+    code="$(curl -s -o /dev/null -w '%{http_code}' ${resolve[@]+"${resolve[@]}"} "$BASE_URL/")"
     if [ "$code" != "401" ]; then
         echo "[!] Private preview is on, but / answered $code without a password (expected 401)" >&2
         exit 1

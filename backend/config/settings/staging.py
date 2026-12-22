@@ -7,10 +7,13 @@ from .prod import *  # noqa: F401, F403
 DEFAULT_FILE_STORAGE = "django.core.files.storage.FileSystemStorage"
 STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
 
-# No SSL redirect — no TLS cert yet (IP-only deploy)
+# HTTPS is terminated by nginx. HTTPS_ENABLED=true in .env.prod once the site has a certificate:
+# cookies become Secure. nginx (not Django) redirects http -> https and sends HSTS for every
+# response, pages included, so Django adds neither.
+HTTPS_ENABLED = env.bool("HTTPS_ENABLED", default=False)  # noqa: F405
 SECURE_SSL_REDIRECT = False
-SESSION_COOKIE_SECURE = False
-CSRF_COOKIE_SECURE = False
+SESSION_COOKIE_SECURE = HTTPS_ENABLED
+CSRF_COOKIE_SECURE = HTTPS_ENABLED
 SECURE_HSTS_SECONDS = 0
 SECURE_HSTS_INCLUDE_SUBDOMAINS = False
 SECURE_HSTS_PRELOAD = False

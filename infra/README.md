@@ -53,7 +53,18 @@ Until launch the whole site asks for a login and password, so outsiders can't op
 - If `deploy.sh` is bypassed (a bare `docker compose up`), nginx defaults to closed. With an empty `.htpasswd`
   nobody gets in, so the site fails closed rather than open.
 
+## HTTPS
+
+- Domain `empireoflegacy.online`; Let's Encrypt certificate from certbot on the host (webroot `/var/www/certbot`,
+  served by nginx on port 80). `certbot.timer` renews it, and the deploy hook in
+  `/etc/letsencrypt/renewal-hooks/deploy/` reloads the nginx container.
+- nginx terminates TLS on container port 443, published only on `127.0.0.1:8443` with the PROXY protocol. A TCP
+  passthrough on the host's `:443` forwards the site's connections there (host-level, not managed by this repo).
+- Port 80 only answers ACME challenges and redirects everything else to `https://empireoflegacy.online`.
+- `.env.prod`: `PUBLIC_SCHEME=https`, `HTTPS_ENABLED=true` (Secure cookies), https origins in `CORS_ALLOWED_ORIGINS`
+  and `FRONTEND_URL`. GitHub variable `PUBLIC_SCHEME=https`.
+- HSTS (sent by nginx) is `max-age=86400` without preload for now.
+
 ## Not yet
 
-- Domain + HTTPS (certbot, nginx 443, switch `config.settings.staging` → prod settings without S3) — required for live Stripe keys.
 - Off-server backup copies.

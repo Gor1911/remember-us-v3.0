@@ -6,6 +6,10 @@ from .base import *  # noqa: F401, F403
 DEBUG = False
 
 # Security
+# nginx terminates TLS and overwrites X-Forwarded-Proto with the real scheme, so Django can
+# trust it: request.is_secure() and absolute URLs (signed media links) follow it, and
+# SECURE_SSL_REDIRECT doesn't loop.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_SSL_REDIRECT = True
