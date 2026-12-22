@@ -1,4 +1,4 @@
-// Cookie Policy — drafted from what the site actually stores (Dec 2026). DRAFT: pending legal review.
+// Cookie Policy — written from what the site actually stores (Dec 2026); approved by the owner on 2026-12-22.
 // Keep the inventory in sync with components/consent/consentCategories.ts (STORAGE_REGISTRY) and
 // bump POLICY_VERSION in consentModel.ts when a change here is material, so visitors are asked again.
 import { BRAND_NAME } from '@/components/brand';

@@ -10,7 +10,6 @@ export default function CookiesPage() {
   return (
     <LegalPage
       doc={COOKIE_POLICY}
-      notice="Draft — this policy is pending legal review."
       actions={
         <div className={`${TILE} flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
           <p className="type-body text-muted">Change which cookies we may use, or withdraw your consent.</p>
