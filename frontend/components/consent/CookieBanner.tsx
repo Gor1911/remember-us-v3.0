@@ -13,7 +13,7 @@ interface CookieBannerProps {
 const LEAVE_MS = 200;
 
 /**
- * First-visit notice: a compact card at the bottom of the screen. Not modal — the page stays usable
+ * First-visit notice, centred at the bottom of the screen. Not modal — the page stays usable
  * and nothing optional runs until a choice is made. Refusing is exactly as easy as accepting.
  */
 export const CookieBanner = ({ hidden = false }: CookieBannerProps) => {
@@ -27,37 +27,45 @@ export const CookieBanner = ({ hidden = false }: CookieBannerProps) => {
     window.setTimeout(action, LEAVE_MS);
   };
 
+  // Centred at the bottom: a card on phones and tablets, a 1000px bar (text left, actions right) from lg.
+  // Centring uses auto margins, not a transform, so the slide-in animation keeps its transform.
   return (
     <section
       aria-labelledby="cookie-banner-title"
       aria-describedby="cookie-banner-text"
       hidden={hidden}
-      className={`fixed z-[90] inset-x-3 bottom-3 mb-[env(safe-area-inset-bottom)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[440px] bg-white text-ink rounded-tile shadow-dialog p-5 sm:p-6 ${
+      className={`fixed z-[90] inset-x-3 bottom-3 mb-[env(safe-area-inset-bottom)] mx-auto sm:bottom-6 sm:max-w-[560px] lg:max-w-[1000px] bg-white text-ink rounded-tile shadow-dialog p-4 sm:p-6 lg:flex lg:items-center lg:gap-8 ${
         leaving ? 'consent-out pointer-events-none' : 'consent-in'
       }`}
     >
-      <h2 id="cookie-banner-title" className="type-action font-display font-medium">We use cookies</h2>
-      <p id="cookie-banner-text" className="mt-2 type-caption text-muted">
-        Necessary cookies keep the site working and your account safe. Optional ones, like keeping an
-        unfinished memorial draft on this device, only run if you allow them.{' '}
-        <Link href="/cookies" className={LINK}>Cookie Policy</Link>
-      </p>
-      <div className="mt-4 flex flex-col sm:flex-row gap-2">
-        <button type="button" onClick={() => choose(acceptAll)} className={`${BTN_PRIMARY} w-full sm:w-auto`}>
+      <div className="min-w-0 lg:flex-1">
+        <h2 id="cookie-banner-title" className="type-action font-display font-medium">We use cookies</h2>
+        <p id="cookie-banner-text" className="mt-1 type-caption text-muted">
+          Necessary cookies keep the site working. Optional ones, like saving a memorial draft on this
+          device, run only if you allow them.
+        </p>
+        <p className="mt-1 type-caption">
+          <Link href="/cookies" className={LINK}>Cookie Policy</Link>
+          <span aria-hidden="true" className="text-muted"> · </span>
+          <button
+            type="button"
+            onClick={openSettings}
+            aria-haspopup="dialog"
+            className={`py-1 font-medium text-ink underline underline-offset-4 decoration-ink/30 hover:decoration-ink rounded-sm ${FOCUS}`}
+          >
+            Cookie Settings
+          </button>
+        </p>
+      </div>
+      {/* One row whenever both fit (phones from 375px up), stacked on narrower screens. */}
+      <div className="mt-3 sm:mt-4 lg:mt-0 flex flex-wrap gap-2 lg:flex-nowrap lg:shrink-0">
+        <button type="button" onClick={() => choose(acceptAll)} className={`${BTN_PRIMARY} flex-auto lg:flex-none max-sm:px-4!`}>
           Accept All
         </button>
-        <button type="button" onClick={() => choose(rejectAll)} className={`${BTN_SECONDARY} w-full sm:w-auto`}>
+        <button type="button" onClick={() => choose(rejectAll)} className={`${BTN_SECONDARY} flex-auto lg:flex-none max-sm:px-4!`}>
           Reject Non-Essential
         </button>
       </div>
-      <button
-        type="button"
-        onClick={openSettings}
-        aria-haspopup="dialog"
-        className={`mt-3 min-h-11 w-full sm:w-auto type-caption font-medium text-ink underline underline-offset-4 decoration-ink/30 hover:decoration-ink rounded-sm ${FOCUS}`}
-      >
-        Cookie Settings
-      </button>
     </section>
   );
 };
