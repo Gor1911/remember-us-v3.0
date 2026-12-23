@@ -68,10 +68,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    # Not root: the image's "app" user (backend/Dockerfile). It can read media; files that root wrote
-    # (uploads from gunicorn) are not writable for it, so give tasks that write media their own folder
-    # or move gunicorn to this user too.
-    user: "10001:10001"
     command: celery -A config worker --loglevel=info --concurrency=${CELERY_CONCURRENCY:-1}
 
   frontend:
