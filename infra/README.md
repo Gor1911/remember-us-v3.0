@@ -35,6 +35,7 @@ Push to `main` → CI (ruff, pytest, lint, tsc, build) → images pushed to GHCR
 | Rollback | `bash deploy.sh <previous-commit-sha>` (images must be pullable — `docker login ghcr.io` with a PAT if the package is private) |
 | Logs | `docker compose --env-file .env.prod logs -f backend` |
 | Manual backup | `bash backup.sh` (cron runs it daily at 03:00, keeps 7 days in `/opt/remember-us/backups`) |
+| Root inside the backend image | The image runs as `app` (uid 10001), so `exec`/`run` are unprivileged; add `--user root` when you really need root. `deploy.sh` chowns the media/static volumes back to 10001 |
 | Preview password | edit `PREVIEW_AUTH` in `.env.prod`, then `bash deploy.sh <deployed-commit-sha>` |
 
 ## Private preview (basic auth)

@@ -56,6 +56,11 @@ fi
 echo "==> Pulling images..."
 $DC pull backend celery frontend
 
+# The backend image runs as the unprivileged user "app" (uid 10001, backend/Dockerfile). The volumes it
+# writes to must belong to it; chowning on every deploy also fixes files that root wrote by hand.
+echo "==> Volume ownership (uid 10001)..."
+$DC run --rm --no-deps -T --user root --entrypoint chown backend -R 10001:10001 /app/mediafiles /app/staticfiles
+
 echo "==> Applying migrations..."
 $DC run --rm backend python manage.py migrate --noinput
 
