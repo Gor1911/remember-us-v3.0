@@ -94,9 +94,13 @@ services:
     restart: unless-stopped
     ports:
       - "80:80"
-      # TLS (PROXY protocol): only the host's :443 passthrough connects here, never the internet
-      - "127.0.0.1:8443:443"
+      # TLS. Default: only a host-level :443 passthrough (an SNI router that speaks the PROXY protocol)
+      # connects here, never the internet. A server that gives :443 to the site alone sets
+      # NGINX_TLS_PUBLISH=443 and an empty NGINX_PROXY_PROTOCOL in .env.prod (see README, HTTPS).
+      - "${NGINX_TLS_PUBLISH:-127.0.0.1:8443}:443"
     environment:
+      # "proxy_protocol" behind the passthrough; set but empty when nginx faces the internet directly
+      NGINX_PROXY_PROTOCOL: "${NGINX_PROXY_PROTOCOL-proxy_protocol}"
       # Basic-auth realm, or "off". deploy.sh sets it from PREVIEW_AUTH; the default keeps the site closed.
       NGINX_AUTH_BASIC: "${NGINX_AUTH_BASIC:-Empire of Legacy preview}"
     volumes:
