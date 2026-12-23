@@ -15,6 +15,8 @@ stripe==16.0.1
 
 # Async tasks
 celery==5.3.6
+# Pinned: celery allows any kombu<6, and kombu 5.7 needs redis-py>=6.1 (we pin 5.0.3), so the worker crash-looped
+kombu==5.3.7
 redis==5.0.3
 django-redis==5.4.0
 
