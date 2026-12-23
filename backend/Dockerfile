@@ -15,6 +15,10 @@ COPY . .
 
 RUN mkdir -p staticfiles mediafiles
 
+# Unprivileged user for processes that don't need root (the Celery worker, see infra/docker-compose.yml).
+# gunicorn still runs as root because it writes uploads to the media volume, whose files root owns.
+RUN useradd --uid 10001 --user-group --create-home --shell /usr/sbin/nologin app
+
 ENV DJANGO_SETTINGS_MODULE=config.settings.staging
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
