@@ -58,8 +58,12 @@ Until launch the whole site asks for a login and password, so outsiders can't op
 - Domain `empireoflegacy.online`; Let's Encrypt certificate from certbot on the host (webroot `/var/www/certbot`,
   served by nginx on port 80). `certbot.timer` renews it, and the deploy hook in
   `/etc/letsencrypt/renewal-hooks/deploy/` reloads the nginx container.
-- nginx terminates TLS on container port 443, published only on `127.0.0.1:8443` with the PROXY protocol. A TCP
-  passthrough on the host's `:443` forwards the site's connections there (host-level, not managed by this repo).
+- nginx terminates TLS on container port 443. Two setups, set in `.env.prod`:
+  - **Site alone on the server** (current prod): `NGINX_TLS_PUBLISH=443` and `NGINX_PROXY_PROTOCOL=` (empty).
+    nginx is published straight on `:443`.
+  - **Behind a host SNI router** (default when both are unset): published only on `127.0.0.1:8443` with the PROXY
+    protocol; a TCP passthrough on the host's `:443` forwards the site's connections there (host-level, not managed
+    by this repo).
 - Port 80 only answers ACME challenges and redirects everything else to `https://empireoflegacy.online`.
 - `.env.prod`: `PUBLIC_SCHEME=https`, `HTTPS_ENABLED=true` (Secure cookies), https origins in `CORS_ALLOWED_ORIGINS`
   and `FRONTEND_URL`. GitHub variable `PUBLIC_SCHEME=https`.
