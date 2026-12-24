@@ -34,6 +34,10 @@ class AnimationStatus(models.TextChoices):
     FAILED = "failed", "Failed"
 
 
+# Statuses in which the owner may still change the photo to animate.
+ANIMATION_SOURCE_EDITABLE: tuple[str, ...] = (AnimationStatus.NONE, AnimationStatus.PENDING)
+
+
 class PageType(models.TextChoices):
     """Page template type — affects design palette."""
 
@@ -86,6 +90,17 @@ class MemorialPage(BaseModel):
         max_length=20,
         default=AnimationStatus.NONE,
         choices=AnimationStatus.choices,
+    )
+    animation_source = models.ForeignKey(
+        "media.MediaFile",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+        help_text=(
+            "Photo the family chose for the Living Portrait. Empty (or deleted) means the "
+            "main photo; see effective_animation_source()."
+        ),
     )
 
     # Payment (one-time, before moderation)
@@ -153,6 +168,24 @@ class MemorialPage(BaseModel):
                 self.slug = ""
                 if attempt == 4:
                     raise
+
+    # --- Living Portrait source ---
+
+    @property
+    def animation_source_editable(self) -> bool:
+        """The owner may change the source photo only until production has started."""
+        return self.portrait_animation_status in ANIMATION_SOURCE_EDITABLE
+
+    def effective_animation_source(self):
+        """The photo to animate: the chosen one while it exists, else the main photo (or None)."""
+        from apps.media.models import MediaFile, MediaType
+
+        chosen = self.animation_source
+        if chosen is not None and not chosen.is_deleted and chosen.page_id == self.pk:
+            return chosen
+        return MediaFile.objects.filter(
+            page=self, media_type=MediaType.PORTRAIT, is_primary_portrait=True
+        ).first()
 
     # --- State machine transitions ---
 

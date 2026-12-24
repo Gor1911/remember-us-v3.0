@@ -35,9 +35,9 @@ SNAPSHOT_PAGE_FIELDS: tuple[str, ...] = (
 )
 _DATE_FIELDS = frozenset({"birth_date", "death_date", "service_start", "service_end"})
 
-# Media types that live in the owner-editable content (the living portrait video
-# is admin-uploaded and stays live, so it is not part of the snapshot).
-SNAPSHOT_MEDIA_EXCLUDED_TYPES: tuple[str, ...] = ("living_portrait",)
+# Media types that are not part of the guest-visible content: the living portrait video
+# (admin-uploaded, stays live) and a photo uploaded only as the source for it.
+SNAPSHOT_MEDIA_EXCLUDED_TYPES: tuple[str, ...] = ("living_portrait", "animation_source")
 
 
 def _iso(value: date | datetime | None) -> str | None:

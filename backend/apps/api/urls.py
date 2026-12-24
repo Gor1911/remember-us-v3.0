@@ -9,7 +9,12 @@ from apps.payments.views import PaymentViewSet, webhook_view
 from apps.reports.views import ReportViewSet
 
 from .auth import VersionedTokenObtainPairSerializer, VersionedTokenRefreshSerializer
-from .page_actions import PageAccessViewSet, PageAdminViewSet, QRResolveViewSet
+from .page_actions import (
+    AnimationSourceViewSet,
+    PageAccessViewSet,
+    PageAdminViewSet,
+    QRResolveViewSet,
+)
 from .views import AuthViewSet, MediaFileViewSet, MemorialPageViewSet
 
 
@@ -70,6 +75,7 @@ living_portrait = PageAdminViewSet.as_view(
     {"post": "living_portrait_upload", "delete": "living_portrait_delete"}
 )
 living_portrait_status = PageAdminViewSet.as_view({"post": "living_portrait_status"})
+animation_source = AnimationSourceViewSet.as_view({"post": "choose", "delete": "reset"})
 
 # Payments
 payment_plans = PaymentViewSet.as_view({"get": "plans"})
@@ -120,6 +126,7 @@ urlpatterns = [
         living_portrait_status,
         name="living-portrait-status",
     ),
+    path("pages/<str:slug>/animation-source/", animation_source, name="animation-source"),
     path("pages/<str:slug>/checkout/", page_checkout, name="page-checkout"),
     path("pages/<str:slug>/reports/", report_create, name="report-create"),
 
