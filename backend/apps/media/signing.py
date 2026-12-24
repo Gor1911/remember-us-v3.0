@@ -93,6 +93,9 @@ def is_guest_visible_media(media: MediaFile) -> bool:
     page = media.page
     if not page.has_guest_version:
         return False
+    if media.media_type == MediaType.ANIMATION_SOURCE:
+        # Uploaded only for the Living Portrait team; never part of the guest page.
+        return False
     if media.media_type == MediaType.LIVING_PORTRAIT:
         # Admin-uploaded, not owner-editable: always served live.
         return not media.is_deleted

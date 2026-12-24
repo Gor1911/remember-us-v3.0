@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.http import HttpResponse
 from rest_framework import status, viewsets
@@ -15,17 +16,21 @@ from rest_framework.response import Response
 from apps.audit.utils import log_action
 from apps.media.models import MediaFile, MediaType
 from apps.media.signing import signed_file_url
+from apps.media.transcode import TranscodeError, gif_to_mp4
 from apps.pages.models import AnimationStatus, MemorialPage
 from apps.qr import services as qr_services
 from apps.qr.models import QRCode
 from apps.qr.utils import generate_qr_image, generate_unique_slug
 
+from .exceptions import AnimationLocked
 from .permissions import IsAdmin
 from .serializers import (
+    AnimationSourceSerializer,
     HideSerializer,
     LivingPortraitStatusSerializer,
     LivingPortraitUploadSerializer,
     MemorialPageDetailSerializer,
+    animation_source_payload,
 )
 from .views import record_qr_scan, success
 
@@ -199,11 +204,21 @@ class PageAdminViewSet(viewsets.ViewSet):
         return success({"hidden": False})
 
     def living_portrait_upload(self, request: Request, slug: str | None = None) -> Response:
-        """Store the finished video and mark the portrait `done`."""
+        """Store the finished video (an animated GIF is converted to MP4) and mark it `done`."""
         page = self._page(slug)
         serializer = LivingPortraitUploadSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        file_obj = serializer.validated_data["file"]
+        upload = serializer.validated_data["file"]
+        original_name = os.path.basename(upload.name)[:255]
+        file_obj = upload
+        if serializer.is_gif:
+            # Converted before the transaction: it can take a few seconds.
+            try:
+                mp4 = gif_to_mp4(upload)
+            except TranscodeError as exc:
+                raise ValidationError({"file": str(exc)}) from exc
+            stem = os.path.splitext(original_name)[0] or "living-portrait"
+            file_obj = ContentFile(mp4, name=f"{stem}.mp4")
         with transaction.atomic():
             for old in page.media_files.filter(media_type=MediaType.LIVING_PORTRAIT):
                 old.soft_delete()
@@ -211,14 +226,17 @@ class PageAdminViewSet(viewsets.ViewSet):
                 page=page,
                 uploaded_by=request.user,
                 file=file_obj,
-                original_filename=os.path.basename(file_obj.name)[:255],
+                original_filename=original_name,
                 file_size=file_obj.size,
                 mime_type=serializer.mime,
                 media_type=MediaType.LIVING_PORTRAIT,
             )
             page.portrait_animation_status = AnimationStatus.DONE
             page.save(update_fields=["portrait_animation_status", "updated_at"])
-        log_action(request.user, "living_portrait.upload", page, size=file_obj.size)
+        log_action(
+            request.user, "living_portrait.upload", page,
+            size=file_obj.size, converted_from_gif=serializer.is_gif,
+        )
         return success(self._detail(request, page))
 
     def living_portrait_delete(self, request: Request, slug: str | None = None) -> Response:
@@ -242,3 +260,78 @@ class PageAdminViewSet(viewsets.ViewSet):
         page.save(update_fields=["portrait_animation_status", "updated_at"])
         log_action(request.user, "living_portrait.status", page, status=new_status)
         return success(self._detail(request, page))
+
+
+class AnimationSourceViewSet(viewsets.ViewSet):
+    """The photo the Living Portrait is made from (owner or admin).
+
+    Not a content edit: guests never see this photo, so choosing it does not send a
+    published memorial back to review. The owner may change it only until production
+    starts (status none/pending); admins may change it at any time.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def _editable_page(self, request: Request, slug: str | None) -> MemorialPage:
+        page = get_managed_page(request, slug)
+        if not request.user.is_admin and not page.animation_source_editable:
+            raise AnimationLocked()
+        return page
+
+    @staticmethod
+    def _drop_uploaded_sources(page: MemorialPage, keep: MediaFile | None = None) -> None:
+        """Soft-delete photos uploaded only as a source, except the one being kept."""
+        stale = page.media_files.filter(media_type=MediaType.ANIMATION_SOURCE)
+        if keep is not None:
+            stale = stale.exclude(pk=keep.pk)
+        for media in stale:
+            media.soft_delete()
+
+    def choose(self, request: Request, slug: str | None = None) -> Response:
+        """Set the source: upload a new photo (`file`) or pick a stored one (`media_id`)."""
+        page = self._editable_page(request, slug)
+        serializer = AnimationSourceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        with transaction.atomic():
+            MemorialPage.objects.select_for_update().filter(pk=page.pk).first()
+            if "file" in data:
+                upload = data["file"]
+                source = MediaFile.objects.create(
+                    page=page,
+                    uploaded_by=request.user,
+                    file=upload,
+                    original_filename=os.path.basename(upload.name)[:255],
+                    file_size=upload.size,
+                    mime_type=serializer.mime,
+                    media_type=MediaType.ANIMATION_SOURCE,
+                )
+            else:
+                source = page.media_files.filter(
+                    id=data["media_id"],
+                    media_type__in=(
+                        MediaType.PORTRAIT, MediaType.PHOTO, MediaType.ANIMATION_SOURCE,
+                    ),
+                ).first()
+                if source is None:
+                    raise ValidationError({"media_id": "No such photo on this memorial."})
+            self._drop_uploaded_sources(page, keep=source)
+            page.animation_source = source
+            page.save(update_fields=["animation_source", "updated_at"])
+        log_action(
+            request.user, "animation_source.set", page,
+            media_id=str(source.id), media_type=source.media_type,
+        )
+        return success({"animation_source": animation_source_payload(request, page)})
+
+    def reset(self, request: Request, slug: str | None = None) -> Response:
+        """Go back to the main photo; a photo uploaded only as the source is removed."""
+        page = self._editable_page(request, slug)
+        with transaction.atomic():
+            MemorialPage.objects.select_for_update().filter(pk=page.pk).first()
+            self._drop_uploaded_sources(page)
+            page.animation_source = None
+            page.save(update_fields=["animation_source", "updated_at"])
+        log_action(request.user, "animation_source.reset", page)
+        return success({"animation_source": animation_source_payload(request, page)})

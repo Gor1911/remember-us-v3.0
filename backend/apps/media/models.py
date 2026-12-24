@@ -20,6 +20,12 @@ class MediaType(models.TextChoices):
     DOCUMENT = "document", "Document"
     MODEL_3D = "model_3d", "3D Model"
     LIVING_PORTRAIT = "living_portrait", "Living Portrait Video"
+    ANIMATION_SOURCE = "animation_source", "Living Portrait Source Photo"
+
+
+# Media that is never part of the family gallery: the admin-made video and a photo uploaded
+# only as the source for it. Both stay out of the gallery, the guest API and the snapshot.
+NON_GALLERY_TYPES: tuple[str, ...] = (MediaType.LIVING_PORTRAIT, MediaType.ANIMATION_SOURCE)
 
 
 _EXT_RE = re.compile(r"^\.[a-z0-9]{1,5}$")
@@ -60,7 +66,7 @@ class MediaFile(BaseModel):
     file_size = models.PositiveIntegerField(default=0, help_text="Size in bytes")
     mime_type = models.CharField(max_length=100, blank=True)
 
-    # For portrait: is this the primary portrait used for Living Portrait AI
+    # The main photo of the page (also the Living Portrait source unless another one is chosen)
     is_primary_portrait = models.BooleanField(default=False)
 
     # Caption / alt text

@@ -27,7 +27,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.audit.utils import log_action
-from apps.media.models import MediaFile, MediaType
+from apps.media.models import NON_GALLERY_TYPES, MediaFile, MediaType
 from apps.pages.models import MemorialPage, PageState
 from apps.qr.models import QRCode, QRScanLog
 from apps.users.models import User
@@ -399,7 +399,7 @@ class MediaFileViewSet(viewsets.ViewSet):
                 status=status.HTTP_404_NOT_FOUND,
             )
         if is_privileged(request, page):
-            files = page.media_files.exclude(media_type=MediaType.LIVING_PORTRAIT)
+            files = page.media_files.exclude(media_type__in=NON_GALLERY_TYPES)
         else:
             files = guest_media_files(page)
         return success(
@@ -449,7 +449,7 @@ class MediaFileViewSet(viewsets.ViewSet):
         """Delete a media file."""
         page = self._get_page(page_slug, request)
         media = get_object_or_404(
-            MediaFile.objects.exclude(media_type=MediaType.LIVING_PORTRAIT), id=pk, page=page
+            MediaFile.objects.exclude(media_type__in=NON_GALLERY_TYPES), id=pk, page=page
         )
         with transaction.atomic():
             media.soft_delete()
@@ -486,8 +486,8 @@ def _flag_owner_edit(request: Request, page: MemorialPage) -> None:
 
 
 def _with_list_relations(qs: QuerySet) -> QuerySet:
-    """Avoid N+1 in list serializers: join owner, prefetch primary portraits."""
-    return qs.select_related("owner").prefetch_related(
+    """Avoid N+1 in list serializers: join owner and source photo, prefetch primary portraits."""
+    return qs.select_related("owner", "animation_source").prefetch_related(
         Prefetch(
             "media_files",
             queryset=MediaFile.objects.filter(

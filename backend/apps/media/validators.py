@@ -47,3 +47,23 @@ def detect_media_kind(file_obj: IO[bytes]) -> tuple[str, str] | None:
             file_obj.seek(0)
         except Exception:  # noqa: BLE001
             pass
+
+
+def gif_frame_count(file_obj: IO[bytes]) -> int | None:
+    """Frames in a real `.gif` file, or None when it is not one. The position is reset to 0."""
+    ext = os.path.splitext(getattr(file_obj, "name", "") or "")[1].lower()
+    if ext != ".gif":
+        return None
+    try:
+        file_obj.seek(0)
+        with Image.open(file_obj) as img:
+            if img.format != "GIF":
+                return None
+            return int(getattr(img, "n_frames", 1))
+    except Exception:  # noqa: BLE001 - any parse failure means "not a valid GIF"
+        return None
+    finally:
+        try:
+            file_obj.seek(0)
+        except Exception:  # noqa: BLE001
+            pass

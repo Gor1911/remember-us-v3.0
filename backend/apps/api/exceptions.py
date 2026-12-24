@@ -45,6 +45,17 @@ class PaymentsUnavailable(exceptions.APIException):
     default_code = "payments_unavailable"
 
 
+class AnimationLocked(exceptions.APIException):
+    """409: the Living Portrait is already in production, so its source photo is fixed."""
+
+    status_code = 409
+    default_detail = (
+        "The living portrait is already being made from the chosen photo. "
+        "To change it, contact support."
+    )
+    default_code = "animation_locked"
+
+
 _CODES: dict[type[Exception], str] = {
     exceptions.ValidationError: "VALIDATION_ERROR",
     exceptions.Throttled: "RATE_LIMITED",
