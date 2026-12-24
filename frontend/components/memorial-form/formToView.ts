@@ -1,13 +1,16 @@
 import type { MemorialPageDetail } from '@/app/lib/types';
 import { toMemorialView } from '@/components/memorial/profile/toMemorialView';
-import type { MemorialView } from '@/components/memorial/profile/types';
+import type { LivingView, MemorialView } from '@/components/memorial/profile/types';
 import { lifePayload, type FormState, type PhotoEntry } from './formTypes';
 
 /**
  * Builds the guest view from unsaved form state by shaping it like an API response and running it
  * through the same mapper as the real memorial, so the preview cannot drift from the live page.
+ * `living` is the living portrait block to show (Premium), built by the caller.
  */
-export function formToView(form: FormState, portrait: PhotoEntry | null, photos: PhotoEntry[]): MemorialView {
+export function formToView(
+  form: FormState, portrait: PhotoEntry | null, photos: PhotoEntry[], living: LivingView | null = null,
+): MemorialView {
   const military = form.page_type === 'military';
   const { timeline_entries, military_awards } = lifePayload(form);
   const detail: MemorialPageDetail = {
@@ -46,5 +49,5 @@ export function formToView(form: FormState, portrait: PhotoEntry | null, photos:
       })),
     ],
   };
-  return toMemorialView(detail);
+  return { ...toMemorialView(detail), living };
 }

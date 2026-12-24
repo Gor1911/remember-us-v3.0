@@ -6,27 +6,43 @@ import { SparkIcon } from '@/components/ui/icons';
 const PANEL = 'bg-soft rounded-tile p-5 md:p-6';
 const PANEL_TITLE = 'type-panel-heading';
 
-/** The living portrait, framed at the top of the side column. */
+/**
+ * The living portrait, framed at the top of the side column. While it is being made, the owner's
+ * preview shows the chosen photo, still, with a note in place of the caption.
+ */
 export function ProfileLivingPortrait({ living, name }: { living: MemorialView['living']; name: string }) {
   if (!living) return null;
   return (
     <section id="living-portrait" aria-labelledby="living-title" className="bg-soft rounded-tile p-3 scroll-mt-6">
       <div className="relative aspect-[4/5] rounded-[14px] overflow-hidden bg-sand">
-        <LivingPortraitPlayer
-          src={living.src}
-          altSrc={living.altSrc}
-          poster={living.poster}
-          label={`Living portrait of ${name}`}
-          unoptimized={living.unoptimized}
-          sizes="(min-width: 1024px) 280px, 100vw"
-          className="object-cover object-[46%_center]"
-        />
+        {living.pending ? (
+          <Image
+            src={living.poster}
+            alt={`Photo of ${name} chosen for the living portrait`}
+            fill
+            unoptimized={living.unoptimized}
+            sizes="(min-width: 1024px) 280px, 100vw"
+            className="object-cover"
+          />
+        ) : (
+          <LivingPortraitPlayer
+            src={living.src}
+            altSrc={living.altSrc}
+            poster={living.poster}
+            label={`Living portrait of ${name}`}
+            unoptimized={living.unoptimized}
+            sizes="(min-width: 1024px) 280px, 100vw"
+            className="object-cover object-[46%_center]"
+          />
+        )}
       </div>
       <div className="flex items-center gap-2 px-2 pt-3 pb-1">
         <SparkIcon className="w-5 h-5 text-bronze shrink-0" />
         <div>
           <h2 id="living-title" className="type-caption font-medium text-ink">Living portrait</h2>
-          <p className="type-utility text-muted">AI-animated from a single photograph</p>
+          <p className="type-utility text-muted">
+            {living.pending ? living.note : 'AI-animated from a single photograph'}
+          </p>
         </div>
       </div>
     </section>

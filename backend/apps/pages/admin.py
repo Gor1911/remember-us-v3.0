@@ -34,6 +34,8 @@ class MemorialPageAdmin(admin.ModelAdmin):
     list_filter = ["state", "page_type"]
     search_fields = ["first_name", "last_name", "slug"]
     readonly_fields = ["slug", "created_at", "updated_at", "approved_at", "memorial_url"]
+    # A dropdown would list every media file of every memorial.
+    raw_id_fields = ["animation_source"]
     inlines = [TimelineEntryInline, MilitaryAwardInline, MediaFileInline]
 
     actions = ["approve_pages"]

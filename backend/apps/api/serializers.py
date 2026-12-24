@@ -9,13 +9,14 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
-from apps.media.models import MediaFile, MediaType
+from apps.media.models import NON_GALLERY_TYPES, MediaFile, MediaType
 from apps.media.signing import Audience, signed_file_url
-from apps.media.validators import detect_media_kind
+from apps.media.validators import detect_media_kind, gif_frame_count
 from apps.pages.models import (
     AnimationStatus,
     MemorialPage,
     MilitaryAward,
+    PackageType,
     PageState,
     TimelineEntry,
 )
@@ -280,6 +281,7 @@ class MemorialPageListSerializer(serializers.ModelSerializer):
     owner = UserOwnerSerializer(read_only=True)
     has_published_version = serializers.BooleanField(read_only=True)
     primary_portrait = serializers.SerializerMethodField()
+    animation_source = serializers.SerializerMethodField()
     hidden = serializers.SerializerMethodField()
 
     class Meta:
@@ -289,7 +291,7 @@ class MemorialPageListSerializer(serializers.ModelSerializer):
             "first_name", "last_name", "birth_date", "death_date",
             "owner", "primary_portrait", "moderation_note", "created_at",
             "is_paid", "package_type", "paid_at", "portrait_animation_status",
-            "hidden", "hidden_reason", "has_published_version",
+            "animation_source", "hidden", "hidden_reason", "has_published_version",
         ]
         read_only_fields = fields
 
@@ -297,17 +299,31 @@ class MemorialPageListSerializer(serializers.ModelSerializer):
         """True when an admin took the page down."""
         return obj.is_hidden
 
-    def get_primary_portrait(self, obj: MemorialPage) -> str | None:
+    @staticmethod
+    def _primary(obj: MemorialPage) -> MediaFile | None:
         prefetched = getattr(obj, "primary_portrait_files", None)
         if prefetched is not None:
-            portrait = prefetched[0] if prefetched else None
-        else:
-            portrait = obj.media_files.filter(
-                media_type="portrait", is_primary_portrait=True
-            ).first()
+            return prefetched[0] if prefetched else None
+        return obj.media_files.filter(media_type="portrait", is_primary_portrait=True).first()
+
+    def get_primary_portrait(self, obj: MemorialPage) -> str | None:
+        portrait = self._primary(obj)
         if portrait and portrait.file:
             return signed_file_url(self.context.get("request"), portrait, "media")
         return None
+
+    def get_animation_source(self, obj: MemorialPage) -> dict | None:
+        """Admins, Premium pages: the photo to animate (the chosen one, else the main photo)."""
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not (user and user.is_authenticated and user.is_admin):
+            return None
+        if obj.package_type != PackageType.PREMIUM:
+            return None
+        chosen = obj.animation_source  # joined by _with_list_relations
+        if chosen is None or chosen.is_deleted:
+            chosen = self._primary(obj)
+        return media_source_payload(request, chosen)
 
 
 class MemorialPageDetailSerializer(serializers.ModelSerializer):
@@ -321,6 +337,7 @@ class MemorialPageDetailSerializer(serializers.ModelSerializer):
     memorial_url = serializers.ReadOnlyField()
     full_name = serializers.ReadOnlyField()
     portrait_animated_url = serializers.SerializerMethodField()
+    animation_source = serializers.SerializerMethodField()
     hidden = serializers.SerializerMethodField()
     has_published_version = serializers.BooleanField(read_only=True)
 
@@ -331,7 +348,7 @@ class MemorialPageDetailSerializer(serializers.ModelSerializer):
             "first_name", "last_name", "full_name",
             "birth_date", "death_date", "biography",
             "military_rank", "military_branch", "service_start", "service_end",
-            "portrait_animated_url", "portrait_animation_status",
+            "portrait_animated_url", "portrait_animation_status", "animation_source",
             "owner", "approved_at", "memorial_url",
             "timeline_entries", "military_awards", "media_files", "qr_code",
             "is_paid", "package_type", "paid_at", "hidden", "hidden_reason",
@@ -342,7 +359,7 @@ class MemorialPageDetailSerializer(serializers.ModelSerializer):
     # Visible only to the page owner and admins.
     PRIVATE_FIELDS = (
         "is_paid", "package_type", "paid_at", "hidden", "hidden_reason", "qr_code",
-        "has_published_version",
+        "has_published_version", "animation_source",
     )
 
     def get_hidden(self, obj: MemorialPage) -> bool:
@@ -363,6 +380,13 @@ class MemorialPageDetailSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         return signed_file_url(request, video, "media", media_audience(request, obj))
 
+    def get_animation_source(self, obj: MemorialPage) -> dict | None:
+        """The photo to animate (owner/admin only; stripped for guests in to_representation)."""
+        request = self.context.get("request")
+        if not is_privileged(request, obj):
+            return None
+        return animation_source_payload(request, obj)
+
     def to_representation(self, instance: MemorialPage) -> dict:
         """Strip owner/admin-only fields for everyone else; keep the gallery video-free.
 
@@ -371,7 +395,7 @@ class MemorialPageDetailSerializer(serializers.ModelSerializer):
         """
         data = super().to_representation(instance)
         data["media_files"] = [
-            m for m in data["media_files"] if m["media_type"] != MediaType.LIVING_PORTRAIT
+            m for m in data["media_files"] if m["media_type"] not in NON_GALLERY_TYPES
         ]
         if not is_privileged(self.context.get("request"), instance):
             if instance.serves_snapshot_to_guests:
@@ -410,6 +434,26 @@ class MemorialPageDetailSerializer(serializers.ModelSerializer):
         data["updated_at"] = snapshot.get("captured_at") or data.get("updated_at")
 
 
+def animation_source_payload(request: Any, page: MemorialPage) -> dict | None:
+    """{id, media_type, file_url} of the photo to animate, for the owner and admins.
+
+    ``media_type`` says where it comes from: ``portrait`` (the main photo), ``photo`` (a gallery
+    photo) or ``animation_source`` (uploaded only for the Living Portrait).
+    """
+    return media_source_payload(request, page.effective_animation_source())
+
+
+def media_source_payload(request: Any, source: MediaFile | None) -> dict | None:
+    """Payload of one Living Portrait source photo (see animation_source_payload)."""
+    if source is None or not source.file:
+        return None
+    return {
+        "id": str(source.id),
+        "media_type": source.media_type,
+        "file_url": signed_file_url(request, source, "media", "privileged"),
+    }
+
+
 def guest_snapshot_media(page: MemorialPage) -> list[MediaFile]:
     """Media of the published snapshot, soft-deleted rows included (gallery order)."""
     ids = snapshot_media_ids(page.published_snapshot)
@@ -418,7 +462,7 @@ def guest_snapshot_media(page: MemorialPage) -> list[MediaFile]:
     return list(
         MediaFile.all_objects.select_related("page")
         .filter(page=page, id__in=ids)
-        .exclude(media_type=MediaType.LIVING_PORTRAIT)
+        .exclude(media_type__in=NON_GALLERY_TYPES)
     )
 
 
@@ -427,7 +471,7 @@ def guest_media_files(page: MemorialPage) -> list[MediaFile]:
     if page.serves_snapshot_to_guests:
         return guest_snapshot_media(page)
     return list(
-        page.media_files.select_related("page").exclude(media_type=MediaType.LIVING_PORTRAIT)
+        page.media_files.select_related("page").exclude(media_type__in=NON_GALLERY_TYPES)
     )
 
 
@@ -589,15 +633,37 @@ class HideSerializer(serializers.Serializer):
 
 
 class LivingPortraitUploadSerializer(serializers.Serializer):
-    """Admin upload of the finished Living Portrait video (mp4/webm, up to 100 MB)."""
+    """Admin upload of the finished Living Portrait.
+
+    MP4/WebM (up to 100 MB) is stored as is; an animated GIF (up to 30 MB) is accepted and
+    converted to MP4 by the view (``is_gif``), so pages never serve a GIF.
+    """
 
     file = serializers.FileField()
 
     def validate_file(self, value):
-        """Require a real mp4/webm and enforce the size limit."""
+        """Require a real mp4/webm or an animated GIF and enforce the size limits."""
+        self.is_gif = False
+        frames = gif_frame_count(value)
+        if frames is not None:
+            if frames < 2:
+                raise serializers.ValidationError(
+                    "This GIF has a single frame. Upload an animated GIF or a video."
+                )
+            limit = settings.MAX_LIVING_PORTRAIT_GIF_BYTES
+            if value.size > limit:
+                raise serializers.ValidationError(
+                    f"GIF too large. Maximum is {limit // (1024 * 1024)} MB."
+                )
+            self.is_gif = True
+            self.mime = "video/mp4"
+            return value
+
         detected = detect_media_kind(value)
         if detected is None or detected[0] != "video":
-            raise serializers.ValidationError("Unsupported file. Allowed: MP4 or WebM video.")
+            raise serializers.ValidationError(
+                "Unsupported file. Allowed: MP4 or WebM video, or an animated GIF."
+            )
         limit = settings.MAX_LIVING_PORTRAIT_BYTES
         if value.size > limit:
             raise serializers.ValidationError(
@@ -605,6 +671,34 @@ class LivingPortraitUploadSerializer(serializers.Serializer):
             )
         self.mime = detected[1]
         return value
+
+
+class AnimationSourceSerializer(serializers.Serializer):
+    """Choose the Living Portrait photo: a new upload (``file``) or a stored photo (``media_id``)."""
+
+    file = serializers.FileField(required=False)
+    media_id = serializers.UUIDField(required=False)
+
+    def validate_file(self, value):
+        """Only images, within the image size limit."""
+        detected = detect_media_kind(value)
+        if detected is None or detected[0] != "image":
+            raise serializers.ValidationError(
+                "Unsupported or corrupt file. Allowed: JPEG, PNG or WebP photos."
+            )
+        limit = settings.MAX_IMAGE_UPLOAD_BYTES
+        if value.size > limit:
+            raise serializers.ValidationError(
+                f"File too large. Maximum for photos is {limit // (1024 * 1024)} MB."
+            )
+        self.mime = detected[1]
+        return value
+
+    def validate(self, attrs: dict) -> dict:
+        """Exactly one of ``file`` and ``media_id``."""
+        if ("file" in attrs) == ("media_id" in attrs):
+            raise serializers.ValidationError("Send either a photo file or the id of a stored photo.")
+        return attrs
 
 
 class LivingPortraitStatusSerializer(serializers.Serializer):
