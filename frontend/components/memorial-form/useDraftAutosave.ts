@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { PackageType } from '@/app/lib/types';
 import { useConsent } from '@/components/consent/ConsentProvider';
 import { DRAFT_STORAGE_KEY as KEY } from './draftStorageKey';
 import { EMPTY_FORM, type FormState } from './formTypes';
@@ -9,6 +10,8 @@ const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface Stored {
   form: FormState;
+  /** Plan chosen on the first step (absent in drafts saved before plans came first). */
+  plan?: PackageType;
   savedAt: number;
   /** Id of the account that wrote the draft; another account never sees it. */
   owner: string;
@@ -25,7 +28,8 @@ function read(owner: string): Stored | null {
       return null;
     }
     if (typeof parsed.savedAt !== 'number' || Date.now() - parsed.savedAt > MAX_AGE_MS) return null;
-    return { form: { ...EMPTY_FORM, ...parsed.form }, savedAt: parsed.savedAt, owner };
+    const plan = parsed.plan === 'premium' || parsed.plan === 'standard' ? parsed.plan : undefined;
+    return { form: { ...EMPTY_FORM, ...parsed.form }, plan, savedAt: parsed.savedAt, owner };
   } catch {
     return null;
   }
@@ -43,7 +47,8 @@ const isEmpty = (f: FormState) =>
  */
 export function useDraftAutosave(
   form: FormState,
-  restore: (f: FormState) => void,
+  plan: PackageType,
+  restore: (f: FormState, plan?: PackageType) => void,
   enabled: boolean,
   /** Signed-in user's id; nothing is read or written until it is known. */
   ownerId: string | null,
@@ -60,7 +65,7 @@ export function useDraftAutosave(
     if (!active) { ready.current = false; return; }
     const stored = read(ownerId as string);
     if (stored && !isEmpty(stored.form)) {
-      restore(stored.form);
+      restore(stored.form, stored.plan);
       setRestoredAt(stored.savedAt);
     }
     ready.current = true;
@@ -77,7 +82,7 @@ export function useDraftAutosave(
         } else {
           const now = Date.now();
           window.localStorage.setItem(
-            KEY, JSON.stringify({ form, savedAt: now, owner: ownerId as string } satisfies Stored),
+            KEY, JSON.stringify({ form, plan, savedAt: now, owner: ownerId as string } satisfies Stored),
           );
           setSavedAt(now);
         }
@@ -86,7 +91,7 @@ export function useDraftAutosave(
       }
     }, 600);
     return () => window.clearTimeout(t);
-  }, [form, active, ownerId]);
+  }, [form, plan, active, ownerId]);
 
   const clear = () => {
     try { window.localStorage.removeItem(KEY); } catch { /* nothing to clear */ }
