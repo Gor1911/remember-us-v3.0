@@ -159,6 +159,10 @@ REST_FRAMEWORK = {
 MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024
 MAX_VIDEO_UPLOAD_BYTES = 200 * 1024 * 1024
 MAX_LIVING_PORTRAIT_BYTES = 100 * 1024 * 1024
+# An animated GIF is accepted as a Living Portrait and converted to MP4 with ffmpeg.
+MAX_LIVING_PORTRAIT_GIF_BYTES = 30 * 1024 * 1024
+FFMPEG_BINARY = env("FFMPEG_BINARY", default="ffmpeg")
+GIF_TRANSCODE_TIMEOUT_SECONDS = 60
 MAX_GALLERY_PHOTOS = 10  # per page; the primary portrait is not counted
 MIN_BIOGRAPHY_LENGTH = 20  # characters, after trimming whitespace
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # non-file request bodies

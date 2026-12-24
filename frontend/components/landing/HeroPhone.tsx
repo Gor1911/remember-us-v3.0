@@ -26,11 +26,11 @@ export function HeroPhone() {
           <div className="absolute top-2.5 left-1/2 -translate-x-1/2 w-[84px] h-[24px] rounded-full bg-ink z-10" />
           <div className="relative h-[132px] md:h-[150px] shrink-0">
             <Image src="/images/stock/memory-tree.jpg" alt="" fill sizes="290px" className="object-cover object-[60%_40%]" />
-            <span className="absolute left-5 -bottom-[34px] grid place-items-center w-[68px] h-[68px] rounded-full bg-sand border-4 border-white font-display text-[22px] text-bronze-deep">
+            <span className="absolute left-5 -bottom-[42px] grid place-items-center w-[64px] h-[80px] rounded-[12px] bg-sand border-4 border-white font-display text-[22px] text-bronze-deep">
               MA
             </span>
           </div>
-          <div className="px-5 pt-11">
+          <div className="px-5 pt-[52px]">
             <p className="text-[11px] text-muted">In loving memory</p>
             <p className="font-display font-medium text-[21px] leading-tight text-ink">Margaret Allen</p>
             <p className="text-[11px] text-muted mt-0.5">1938 – 2021 · Teacher, mother, gardener</p>

@@ -2,12 +2,27 @@ import type { PackageType, Plan } from '@/app/lib/types';
 import { PLANS } from '@/components/pricing/plans';
 import { CheckIcon, TickIcon } from '@/components/ui/icons';
 
+const money = (cents: number, currency: string) =>
+  new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: 0,
+  }).format(cents / 100);
+
 const priceLabel = (id: PackageType, fallback: string, plans: Plan[] | null) => {
   const plan = plans?.find((p) => p.id === id);
-  if (!plan) return fallback;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency', currency: plan.currency.toUpperCase(), maximumFractionDigits: 0,
-  }).format(plan.amount_cents / 100);
+  return plan ? money(plan.amount_cents, plan.currency) : fallback;
+};
+
+/** Price of a plan as shown to the family: from the API when loaded, else the marketing copy. */
+export const planPrice = (id: PackageType, plans: Plan[] | null): string =>
+  priceLabel(id, PLANS.find((p) => p.id === id)?.priceLabel ?? '', plans);
+
+/** What Premium costs on top of Standard, e.g. "$50". */
+export const upgradePrice = (plans: Plan[] | null): string => {
+  const standard = plans?.find((p) => p.id === 'standard');
+  const premium = plans?.find((p) => p.id === 'premium');
+  if (standard && premium) return money(premium.amount_cents - standard.amount_cents, premium.currency);
+  const copy = (id: PackageType) => Number(PLANS.find((p) => p.id === id)?.priceLabel.replace(/[^0-9.]/g, '') ?? 0);
+  return `$${copy('premium') - copy('standard')}`;
 };
 
 interface PlanCardsProps {

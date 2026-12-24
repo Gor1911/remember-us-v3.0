@@ -8,8 +8,8 @@ export const EXAMPLE_VIEW: MemorialView = {
   years: EXAMPLE.years,
   descriptor: EXAMPLE.branch,
   cover: COVER_MILITARY,
-  // Square crop of public/images/Veteran1.jpg — the same man as the living portrait video.
-  portrait: { src: '/images/example-avatar-af.jpg', unoptimized: false, position: 'object-center' },
+  // 4:5 crop (640×800) of public/images/Veteran1.jpg — the same man as the living portrait video.
+  portrait: { src: '/images/example-avatar-af-portrait.jpg', unoptimized: false, position: 'object-center' },
   living: {
     src: '/images/veteran-portrait.webm',
     altSrc: '/images/veteran-portrait.mp4',

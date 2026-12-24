@@ -1,8 +1,9 @@
 import { TickIcon } from '@/components/ui/icons';
-import type { Step } from './formTypes';
 
 interface StepProgressProps {
-  step: Step;
+  /** Index of the current step in `steps`. */
+  step: number;
+  /** Step labels in order. */
   steps: readonly string[];
 }
 

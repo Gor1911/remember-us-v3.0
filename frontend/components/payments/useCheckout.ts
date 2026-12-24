@@ -25,6 +25,14 @@ export function usePlans(): PlansState {
   return state;
 }
 
+/** Plain-words reason a checkout could not start. */
+export function checkoutErrorMessage(code: string | undefined, error: string): string {
+  if (code === 'PAYMENTS_UNAVAILABLE') return UNAVAILABLE_MESSAGE;
+  if (code === 'ALREADY_PAID') return 'This memorial is already paid.';
+  if (code === 'INVALID_STATE') return "This memorial can't be paid for in its current state.";
+  return error;
+}
+
 /** Starts Stripe Checkout for a draft; guards against double submit. */
 export function useCheckout(slug: string, onAlreadyPaid: () => void) {
   const [busy, setBusy] = useState(false);
@@ -39,10 +47,8 @@ export function useCheckout(slug: string, onAlreadyPaid: () => void) {
       window.location.assign(res.data.checkout_url);
       return; // stay busy while the browser navigates
     }
-    if (res.code === 'PAYMENTS_UNAVAILABLE') setError(UNAVAILABLE_MESSAGE);
-    else if (res.code === 'ALREADY_PAID') { setError('This memorial is already paid.'); onAlreadyPaid(); }
-    else if (res.code === 'INVALID_STATE') setError("This memorial can't be paid for in its current state.");
-    else setError(res.error);
+    setError(checkoutErrorMessage(res.code, res.error));
+    if (res.code === 'ALREADY_PAID') onAlreadyPaid();
     setBusy(false);
   }, [busy, slug, onAlreadyPaid]);
 
