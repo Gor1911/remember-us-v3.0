@@ -1,11 +1,5 @@
 import type { MemorialPageDetail, PageType } from '@/app/lib/types';
 
-/** Step labels for the create flow; the edit flow stops at "Preview". */
-export const STEPS = ['About them', 'Story', 'Life', 'Photos', 'Preview', 'Plan'] as const;
-export const EDIT_STEPS = STEPS.slice(0, 5);
-export type Step = 0 | 1 | 2 | 3 | 4 | 5;
-export const PREVIEW_STEP: Step = 4;
-export const PLAN_STEP: Step = 5;
 
 export interface TimelineRow {
   /** Stable React key; never sent to the API. */

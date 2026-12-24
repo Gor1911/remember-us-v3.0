@@ -1,5 +1,6 @@
 import { API_BASE } from './config';
 import type {
+  AnimationSource,
   ApiError,
   ApiResponse,
   Tokens,
@@ -340,6 +341,28 @@ export const payments = {
     }),
   session: (sessionId: string) =>
     request<PaymentSessionStatus>(`/payments/session/${encodeURIComponent(sessionId)}/`),
+};
+
+// ─── Living Portrait source photo (owner or admin) ─────────────────────────────
+
+type AnimationSourceResult = { animation_source: AnimationSource | null };
+
+export const animationSource = {
+  /** Use a photo already on the memorial (main or gallery). */
+  choose: (slug: string, mediaId: string) =>
+    request<AnimationSourceResult>(`/pages/${slug}/animation-source/`, {
+      method: 'POST',
+      body: JSON.stringify({ media_id: mediaId }),
+    }),
+  /** Upload a photo just for the portrait (kept out of the gallery). */
+  upload: (slug: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return upload<AnimationSourceResult>(`/pages/${slug}/animation-source/`, form);
+  },
+  /** Back to the main photo. */
+  reset: (slug: string) =>
+    request<AnimationSourceResult>(`/pages/${slug}/animation-source/`, { method: 'DELETE' }),
 };
 
 // ─── Living Portrait (manual, admin) ──────────────────────────────────────────

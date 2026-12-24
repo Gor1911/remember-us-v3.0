@@ -51,12 +51,20 @@ interface MediaPlan {
   onStatus: (s: string) => void;
 }
 
+export interface MediaResult {
+  /** Problems in plain words (empty when everything was saved). */
+  problems: string[];
+  /** Server ids of the photos uploaded now, by local preview URL. */
+  uploadedIds: Map<string, string>;
+}
+
 /**
  * Applies photo changes after the text is saved: removals first, then the main photo (so the cover
- * is in place even if a gallery upload fails), then new gallery photos. Returns problems in plain words.
+ * is in place even if a gallery upload fails), then new gallery photos.
  */
-export async function syncMedia({ slug, portrait, photos, removedIds, onStatus }: MediaPlan): Promise<string[]> {
+export async function syncMedia({ slug, portrait, photos, removedIds, onStatus }: MediaPlan): Promise<MediaResult> {
   const problems: string[] = [];
+  const uploadedIds = new Map<string, string>();
 
   for (const id of removedIds) {
     const res = await media.delete(slug, id);
@@ -66,7 +74,8 @@ export async function syncMedia({ slug, portrait, photos, removedIds, onStatus }
   if (portrait?.file) {
     onStatus('Uploading the main photo…');
     const up = await uploadImage(slug, portrait.file, true);
-    if (!up.success) problems.push(`The main photo didn’t upload (${up.error}).`);
+    if (up.success) uploadedIds.set(portrait.preview, up.data.id);
+    else problems.push(`The main photo didn’t upload (${up.error}).`);
   }
 
   const fresh = photos.filter((p) => p.file);
@@ -74,9 +83,10 @@ export async function syncMedia({ slug, portrait, photos, removedIds, onStatus }
   for (let i = 0; i < fresh.length; i++) {
     onStatus(`Uploading photo ${i + 1} of ${fresh.length}…`);
     const up = await uploadImage(slug, fresh[i].file as File, false);
-    if (!up.success) failed += 1;
+    if (up.success) uploadedIds.set(fresh[i].preview, up.data.id);
+    else failed += 1;
   }
   if (failed > 0) problems.push(`${failed} photo${failed > 1 ? 's' : ''} didn’t upload.`);
   if (problems.length > 0) problems.push('You can add them again from “Edit” on your dashboard.');
-  return problems;
+  return { problems, uploadedIds };
 }

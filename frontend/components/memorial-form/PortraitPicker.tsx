@@ -63,7 +63,7 @@ export const PortraitPicker = ({ portrait, onSelect, onRemove }: PortraitPickerP
         </div>
       ) : (
         <p className={`${HINT} text-center max-w-44`}>
-          Optional. A clear, front-facing photo works best — the living portrait is made from it. {FORMATS_HINT}.
+          Optional. A clear, front-facing photo works best. {FORMATS_HINT}.
         </p>
       )}
       {error && <p role="alert" className={`${ERROR_TEXT} text-center max-w-48`}>{error}</p>}

@@ -31,7 +31,7 @@ export const PLANS: PlanCopy[] = [
     tagline: 'Everything in Standard, with a Living Portrait.',
     features: [
       'Everything in Standard',
-      'Living Portrait — AI animation of the main portrait, prepared by our team',
+      'Living Portrait — AI animation of a photo you choose, prepared by our team',
       'Portrait ready within 24 hours of approval, once a clear portrait photo is provided',
     ],
     highlight: 'Most Popular',

@@ -1,6 +1,8 @@
 import { canOptimizeImage } from '@/app/lib/config';
-import type { MemorialPageDetail } from '@/app/lib/types';
-import { COVER_CIVILIAN, COVER_MILITARY, type MemorialView } from '@/components/memorial/profile/types';
+import type { MemorialPageDetail, PortraitStatus } from '@/app/lib/types';
+import {
+  COVER_CIVILIAN, COVER_MILITARY, type LivingView, type MemorialView,
+} from '@/components/memorial/profile/types';
 
 const year = (iso: string | null): number | null => (iso ? new Date(iso).getUTCFullYear() : null);
 
@@ -23,6 +25,35 @@ export function yearsLabel(birth: number | null, death: number | null): string {
   if (birth) return `Born ${birth}`;
   if (death) return `Died ${death}`;
   return '';
+}
+
+/** Statuses in which a paid Premium portrait is still being made. */
+const IN_PRODUCTION: readonly PortraitStatus[] = ['pending', 'processing'];
+
+/**
+ * The living portrait block: the finished video for everyone; while it is being made, the chosen
+ * photo with a note — only for the owner and admins, who are the only ones sent `animation_source`.
+ */
+function livingView(m: MemorialPageDetail, mainPhoto: string | null): LivingView | null {
+  const source = m.animation_source?.file_url ?? null;
+  if (m.portrait_animated_url) {
+    const poster = source ?? mainPhoto;
+    return {
+      pending: false,
+      src: m.portrait_animated_url,
+      poster,
+      unoptimized: !poster || !canOptimizeImage(poster),
+    };
+  }
+  if (source && m.package_type === 'premium' && IN_PRODUCTION.includes(m.portrait_animation_status)) {
+    return {
+      pending: true,
+      poster: source,
+      unoptimized: !canOptimizeImage(source),
+      note: 'Being prepared · only you can see this for now',
+    };
+  }
+  return null;
 }
 
 /** Maps the API memorial detail to the shared presentation model. */
@@ -50,13 +81,7 @@ export function toMemorialView(m: MemorialPageDetail): MemorialView {
     descriptor: military ? [m.military_branch, m.military_rank].filter(Boolean).join(' · ') || null : null,
     cover: military ? COVER_MILITARY : COVER_CIVILIAN,
     portrait: portraitFile ? { src: portraitFile.file_url, unoptimized: !canOptimizeImage(portraitFile.file_url) } : null,
-    living: m.portrait_animated_url
-      ? {
-          src: m.portrait_animated_url,
-          poster: portraitFile?.file_url ?? null,
-          unoptimized: !portraitFile || !canOptimizeImage(portraitFile.file_url),
-        }
-      : null,
+    living: livingView(m, portraitFile?.file_url ?? null),
     story: m.biography.split(/\r?\n\s*\r?\n|\r?\n/).map((p) => p.trim()).filter(Boolean),
     timeline: [...m.timeline_entries]
       .sort((a, b) => a.year - b.year || a.order - b.order)

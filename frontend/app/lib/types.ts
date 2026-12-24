@@ -67,13 +67,23 @@ export interface MilitaryAward {
 
 export interface MediaFile {
   id: string;
-  media_type: 'portrait' | 'photo' | 'video' | 'document' | 'model_3d' | 'living_portrait';
+  media_type: 'portrait' | 'photo' | 'video' | 'document' | 'model_3d' | 'living_portrait' | 'animation_source';
   file_url: string;
   original_filename: string;
   is_primary_portrait: boolean;
   caption: string;
   alt_text: string;
   order: number;
+}
+
+/**
+ * The photo the Living Portrait is made from (owner/admin only). `media_type` says where it comes
+ * from: the main photo, a gallery photo, or a photo uploaded only for the portrait.
+ */
+export interface AnimationSource {
+  id: string;
+  media_type: 'portrait' | 'photo' | 'animation_source';
+  file_url: string;
 }
 
 export interface QrCode {
@@ -102,6 +112,11 @@ export interface MemorialPageListItem {
   package_type?: PackageType | '';
   paid_at?: string | null;
   portrait_animation_status?: PortraitStatus;
+  /**
+   * The photo to animate, or the main photo when none was chosen. Detail: owner/admin.
+   * List: admins, Premium memorials only.
+   */
+  animation_source?: AnimationSource | null;
   hidden?: boolean;
   hidden_reason?: string;
   /** Owner/admin only: an approved version exists, so guests keep seeing it while edits are reviewed. */

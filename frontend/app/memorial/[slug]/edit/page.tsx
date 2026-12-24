@@ -12,7 +12,6 @@ import {
 } from '@/components/ui/styles';
 import { MemorialFormFlow } from '@/components/memorial-form/MemorialFormFlow';
 import { useMemorialForm } from '@/components/memorial-form/useMemorialForm';
-import { PREVIEW_STEP } from '@/components/memorial-form/formTypes';
 
 const COLUMN = 'w-[min(100%-32px,720px)] mx-auto';
 const WIDE = 'w-[min(100%-32px,1064px)] mx-auto';
@@ -39,7 +38,7 @@ export default function EditMemorialPage() {
   const { user, isAuthenticated, loading } = useAuth();
   const router = useRouter();
   const isAdmin = user?.role === 'admin';
-  const f = useMemorialForm(isAdmin);
+  const f = useMemorialForm(isAdmin, 'edit');
   const [page, setPage] = useState<MemorialPageDetail | null>(null);
   const [loadError, setLoadError] = useState('');
 
@@ -126,7 +125,7 @@ export default function EditMemorialPage() {
 
   return (
     <main id="main" className={PAGE}>
-      <div className={f.step === PREVIEW_STEP ? WIDE : COLUMN}>
+      <div className={f.step === 'preview' ? WIDE : COLUMN}>
         {back}
         <h1 className="type-footer-heading text-ink mb-8 text-balance break-words">Edit {name}’s memorial</h1>
         <MemorialFormFlow

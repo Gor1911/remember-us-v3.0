@@ -11,7 +11,7 @@ import { SuccessScreen } from '@/components/memorial-form/SuccessScreen';
 import { useDraftAutosave } from '@/components/memorial-form/useDraftAutosave';
 import { CookieSettingsButton } from '@/components/consent/CookieSettingsButton';
 import { useMemorialForm } from '@/components/memorial-form/useMemorialForm';
-import { EMPTY_FORM, PREVIEW_STEP } from '@/components/memorial-form/formTypes';
+import { EMPTY_FORM } from '@/components/memorial-form/formTypes';
 
 /** Form column; the preview step widens to the memorial's own width. */
 const COLUMN = 'w-[min(100%-32px,720px)] mx-auto';
@@ -24,10 +24,14 @@ export default function NewMemorialPage() {
   const { user, isAuthenticated, loading } = useAuth();
   const router = useRouter();
   const isAdmin = user?.role === 'admin';
-  const f = useMemorialForm(isAdmin);
+  const f = useMemorialForm(isAdmin, 'create');
   const { form, photos, portrait } = f;
   // Keep unsent text in this browser until the draft exists on the server.
-  const autosave = useDraftAutosave(form, f.setForm, !f.draftSlug && !f.created, user?.id ?? null);
+  const autosave = useDraftAutosave(
+    form, f.plan,
+    (stored, plan) => { f.setForm(stored); if (plan) f.setPlan(plan); },
+    !f.draftSlug && !f.created, user?.id ?? null,
+  );
 
   useEffect(() => {
     if (!loading && !isAuthenticated) router.replace('/');
@@ -60,7 +64,7 @@ export default function NewMemorialPage() {
 
   return (
     <main id="main" className={PAGE}>
-      <div className={f.step === PREVIEW_STEP ? WIDE : COLUMN}>
+      <div className={f.step === 'preview' ? WIDE : COLUMN}>
         <Link
           href="/dashboard"
           className={`inline-flex items-center gap-2 min-h-11 type-caption font-medium text-muted hover:text-ink transition-colors no-underline mb-6 rounded-sm ${FOCUS}`}
@@ -92,7 +96,7 @@ export default function NewMemorialPage() {
               </button>
               <button
                 type="button" className={`type-caption font-medium ${LINK}`}
-                onClick={() => { autosave.clear(); f.setForm(EMPTY_FORM); f.setStep(0); }}
+                onClick={() => { autosave.clear(); f.setForm(EMPTY_FORM); f.setStep('plan'); }}
               >
                 Start over
               </button>
