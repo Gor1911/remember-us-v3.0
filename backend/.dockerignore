@@ -1,0 +1,16 @@
+# Only the code goes into the image
+.env
+.env.*
+venv/
+.venv/
+db.sqlite3
+mediafiles/
+staticfiles/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+Dockerfile
+.dockerignore

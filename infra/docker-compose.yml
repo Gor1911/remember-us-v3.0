@@ -11,7 +11,7 @@ services:
     image: postgres:15-alpine
     restart: unless-stopped
     logging: *logging
-    env_file: .env.prod
+    networks: [data]
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -28,10 +28,16 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     logging: *logging
+    networks: [data]
+    environment:
+      # redis-cli of the health check reads the password from here
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}  # deploy.sh refuses an empty one
+    # Through the image's entrypoint, which switches from root to the redis user
+    command: ["sh", "-c", 'exec docker-entrypoint.sh redis-server --requirepass "$$REDISCLI_AUTH"']
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -43,6 +49,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     logging: *logging
+    networks: [app, data]
     env_file: .env.prod
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.staging
@@ -69,6 +76,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     logging: *logging
+    networks: [app, data]
     env_file: .env.prod
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.staging
@@ -95,6 +103,7 @@ services:
         BACKEND_MEDIA_PORT: "8000"
     restart: unless-stopped
     logging: *logging
+    networks: [front]
     depends_on:
       - backend
     environment:
@@ -109,6 +118,7 @@ services:
     image: nginx:1.30-alpine
     restart: unless-stopped
     logging: *logging
+    networks: [front, app]
     ports:
       - "80:80"
       # TLS. Default: only a host-level :443 passthrough (an SNI router that speaks the PROXY protocol)
@@ -132,6 +142,13 @@ services:
     depends_on:
       - backend
       - frontend
+
+# A container reaches only what it needs: the frontend sees nginx and neither Django nor the database.
+networks:
+  front:
+  app:
+  data:
+    internal: true  # no way out to the internet
 
 volumes:
   postgres_data:

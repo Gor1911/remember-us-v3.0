@@ -88,6 +88,16 @@ retries for about half an hour when the mail server fails. To turn on real deliv
 nginx sends `/q/<token>` to Django (`/api/v1/qr/<token>/open/`), which counts the scan and redirects to the memorial.
 Any error falls back to the frontend page at the same URL, which explains that the code can't be opened.
 
+## Isolation
+
+- Networks: `front` (nginx, frontend), `app` (nginx, backend, celery), `data` (backend, celery, db, redis; no
+  internet). The frontend cannot reach Django, PostgreSQL or Redis directly.
+- Redis asks for `REDIS_PASSWORD` (`openssl rand -hex 32`); the same value goes into `REDIS_URL`,
+  `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND`. `deploy.sh` checks these settings before it changes anything.
+- The CI key in `~deploy/.ssh/authorized_keys` starts with `restrict`. A user in the `docker` group is as powerful
+  as root, so the real protection is on GitHub: protected `main` and a required reviewer for the `production`
+  environment.
+
 ## Deleted data
 
 A deleted memorial or photo disappears from the site at once and is erased from the disk 30 days later, together
