@@ -171,3 +171,32 @@ class TestResolve:
         token = QRCode.objects.get(page=active_page).token
         codes = [APIClient().get(f"/api/v1/qr/{token}/").status_code for _ in range(31)]
         assert codes[:30] == [200] * 30 and codes[30] == 429
+
+
+class TestQrOpen:
+    """GET /qr/<token>/open/ — where nginx sends a scanned /q/<token>."""
+
+    @pytest.fixture
+    def qr(self, owner, active_page) -> QRCode:
+        auth(APIClient(), owner).post(url(active_page, "qr/generate/"))
+        return QRCode.objects.get(page=active_page)
+
+    def test_redirects_and_counts(self, qr, active_page):
+        resp = APIClient().get(f"/api/v1/qr/{qr.token}/open/", REMOTE_ADDR="203.0.113.7")
+        assert resp.status_code == 302 and resp["Location"] == f"/{active_page.slug}"
+        assert resp["Cache-Control"] == "no-store" and resp["Referrer-Policy"] == "no-referrer"
+        qr.refresh_from_db()
+        assert qr.scan_count == 1 and qr.scan_logs.get().ip_address == "203.0.113.7"
+
+    def test_head_is_not_a_scan(self, qr):
+        assert APIClient().head(f"/api/v1/qr/{qr.token}/open/").status_code == 302
+        qr.refresh_from_db()
+        assert qr.scan_count == 0
+
+    def test_paused_hidden_and_unknown_are_404(self, qr, active_page):
+        assert APIClient().get("/api/v1/qr/unknown/open/").status_code == 404
+        QRCode.objects.filter(pk=qr.pk).update(is_active=False)
+        assert APIClient().get(f"/api/v1/qr/{qr.token}/open/").status_code == 404
+        QRCode.objects.filter(pk=qr.pk).update(is_active=True)
+        active_page.hide("complaint")
+        assert APIClient().get(f"/api/v1/qr/{qr.token}/open/").status_code == 404

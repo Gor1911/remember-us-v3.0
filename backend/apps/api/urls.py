@@ -67,6 +67,7 @@ qr_enable = PageAccessViewSet.as_view({"post": "qr_enable"})
 qr_rotate = PageAccessViewSet.as_view({"post": "qr_rotate"})
 qr_download = PageAccessViewSet.as_view({"get": "qr_download"})
 qr_resolve = QRResolveViewSet.as_view({"get": "resolve"}, throttle_scope="scan")
+qr_open = QRResolveViewSet.as_view({"get": "open"}, throttle_scope="scan")
 
 # Admin page actions
 page_hide = PageAdminViewSet.as_view({"post": "hide"})
@@ -137,6 +138,7 @@ urlpatterns = [
     path("pages/<str:slug>/qr/rotate/", qr_rotate, name="qr-rotate"),
     path("pages/<str:slug>/qr/download/", qr_download, name="qr-download"),
     path("qr/<str:token>/", qr_resolve, name="qr-resolve"),
+    path("qr/<str:token>/open/", qr_open, name="qr-open"),
 
     # --- Cookie consent log (public, anonymous) ---
     path("consent/", consent_create, name="consent-create"),
