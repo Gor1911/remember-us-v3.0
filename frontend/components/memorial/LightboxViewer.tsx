@@ -174,8 +174,9 @@ export function LightboxViewer({ photos, index, onIndex, onPrev, onNext, onClose
       </div>
 
       {photo.caption && (
-        <div className="absolute bottom-24 left-1/2 -translate-x-1/2 z-10 w-full max-w-xl">
-          <p className="type-body text-linen text-center px-6">{photo.caption}</p>
+        <div className="absolute bottom-20 left-1/2 -translate-x-1/2 z-10 w-full max-w-xl px-4 flex justify-center pointer-events-none">
+          {/* Its own backing: a tall photo runs behind the caption. */}
+          <p className="type-body text-white text-center text-pretty break-words min-w-0 rounded-[14px] bg-ink/80 px-4 py-2">{photo.caption}</p>
         </div>
       )}
 

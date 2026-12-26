@@ -65,7 +65,10 @@ export function MemorialPageClient({ slug, initial }: MemorialPageClientProps) {
       )}
 
       <main id="main">
-        <MemorialProfile view={toMemorialView(memorial)} />
+        <MemorialProfile
+          view={toMemorialView(memorial)}
+          listCaptions={privileged && user?.role === 'admin' && memorial.state === 'moderation'}
+        />
       </main>
 
       {/* The brand stays quiet here: this page belongs to the family, not to us. */}

@@ -277,17 +277,18 @@ class MemorialPage(BaseModel):
 
         from .snapshot import SNAPSHOT_MEDIA_EXCLUDED_TYPES, build_snapshot
 
-        media_ids = (
+        captions = dict(
             MediaFile.objects.filter(page=self)
             .exclude(media_type__in=SNAPSHOT_MEDIA_EXCLUDED_TYPES)
-            .values_list("id", flat=True)
+            .values_list("id", "caption")
         )
         return build_snapshot(
             self,
             TimelineEntry.objects.filter(page=self),
             MilitaryAward.objects.filter(page=self),
-            media_ids,
+            captions.keys(),
             captured_at=timezone.now(),
+            media_captions=captions,
         )
 
     def refresh_published_snapshot(self) -> None:

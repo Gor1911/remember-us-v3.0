@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ email.subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:#fbf9f5;color:#2b2724;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fbf9f5;">
+    <tr>
+      <td align="center" style="padding:40px 20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;font-family:Inter,Arial,sans-serif;font-size:16px;line-height:1.6;text-align:left;">
+          <tr><td style="padding-bottom:32px;font-size:15px;font-weight:600;">Empire of Legacy</td></tr>
+          <tr><td><h1 style="margin:0 0 20px;font-size:26px;line-height:1.25;font-weight:600;">{{ email.heading }}</h1></td></tr>
+          {% for paragraph in email.paragraphs %}<tr><td style="padding-bottom:16px;">{{ paragraph }}</td></tr>
+          {% endfor %}<tr>
+            <td style="padding:16px 0 28px;">
+              <a href="{{ email.button_url }}" style="display:inline-block;padding:14px 28px;border-radius:999px;background:#2b2724;color:#ffffff;font-weight:600;text-decoration:none;">{{ email.button_label }}</a>
+            </td>
+          </tr>
+          {% if email.footnote %}<tr><td style="padding-bottom:16px;font-size:14px;color:#6b6560;">{{ email.footnote }}</td></tr>
+          {% endif %}<tr>
+            <td style="padding-top:20px;border-top:1px solid #d9d0c3;font-size:13px;line-height:1.5;color:#6b6560;word-break:break-word;">
+              If the button does not work, open this address:<br>{{ email.button_url }}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

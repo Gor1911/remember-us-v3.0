@@ -55,7 +55,13 @@ export interface PhotoEntry {
   preview: string;
   file?: File;
   id?: string;
+  caption?: string;
+  /** Caption stored on the server, to send only what changed. */
+  savedCaption?: string;
 }
+
+/** Room for a sentence or two; the lightbox shows the caption over the photo. */
+export const MAX_CAPTION_LENGTH = 200;
 
 export type DateField = 'birth_date' | 'death_date' | 'service_start' | 'service_end';
 /** Field-level date problems; mirrors the backend date rules. */

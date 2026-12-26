@@ -45,7 +45,7 @@ export function formToView(
         : []),
       ...photos.map((p, i) => ({
         id: p.id ?? `p${i}`, media_type: 'photo' as const, file_url: p.preview, original_filename: '',
-        is_primary_portrait: false, caption: '', alt_text: `Photo ${i + 1}`, order: i,
+        is_primary_portrait: false, caption: (p.caption ?? '').trim(), alt_text: `Photo ${i + 1}`, order: i,
       })),
     ],
   };

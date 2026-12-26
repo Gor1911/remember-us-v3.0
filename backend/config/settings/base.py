@@ -44,6 +44,7 @@ LOCAL_APPS = [
     "apps.payments",
     "apps.reports",
     "apps.consent",
+    "apps.notifications",
     "apps.api",
 ]
 
@@ -209,6 +210,9 @@ CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TIMEZONE = "UTC"
+# Requests queue emails: with the broker down they must give up quickly instead of hanging
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 3}
+CELERY_TASK_PUBLISH_RETRY_POLICY = {"max_retries": 1, "interval_start": 0.2}
 
 # --- AWS S3 ---
 AWS_ACCESS_KEY_ID = env("AWS_ACCESS_KEY_ID", default="")
@@ -228,6 +232,7 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=20)  # seconds; a stuck server must not block the worker
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Empire of Legacy <no-reply@example.com>")
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 3  # seconds
 

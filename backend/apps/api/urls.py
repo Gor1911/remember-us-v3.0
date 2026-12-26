@@ -56,7 +56,7 @@ page_moderation = MemorialPageViewSet.as_view({"get": "list_moderation"})
 
 # Media
 media_list_create = MediaFileViewSet.as_view({"get": "list", "post": "create"})
-media_delete = MediaFileViewSet.as_view({"delete": "destroy"})
+media_detail = MediaFileViewSet.as_view({"patch": "partial_update", "delete": "destroy"})
 
 # Access (link + QR)
 page_access = PageAccessViewSet.as_view({"get": "access"})
@@ -67,6 +67,7 @@ qr_enable = PageAccessViewSet.as_view({"post": "qr_enable"})
 qr_rotate = PageAccessViewSet.as_view({"post": "qr_rotate"})
 qr_download = PageAccessViewSet.as_view({"get": "qr_download"})
 qr_resolve = QRResolveViewSet.as_view({"get": "resolve"}, throttle_scope="scan")
+qr_open = QRResolveViewSet.as_view({"get": "open"}, throttle_scope="scan")
 
 # Admin page actions
 page_hide = PageAdminViewSet.as_view({"post": "hide"})
@@ -114,7 +115,7 @@ urlpatterns = [
 
     # --- Media ---
     path("pages/<str:page_slug>/media/", media_list_create, name="media-list"),
-    path("pages/<str:page_slug>/media/<uuid:pk>/", media_delete, name="media-delete"),
+    path("pages/<str:page_slug>/media/<uuid:pk>/", media_detail, name="media-detail"),
 
     path("pages/<str:slug>/access/", page_access, name="page-access"),
     path("pages/<str:slug>/rotate-link/", page_rotate_link, name="page-rotate-link"),
@@ -137,6 +138,7 @@ urlpatterns = [
     path("pages/<str:slug>/qr/rotate/", qr_rotate, name="qr-rotate"),
     path("pages/<str:slug>/qr/download/", qr_download, name="qr-download"),
     path("qr/<str:token>/", qr_resolve, name="qr-resolve"),
+    path("qr/<str:token>/open/", qr_open, name="qr-open"),
 
     # --- Cookie consent log (public, anonymous) ---
     path("consent/", consent_create, name="consent-create"),

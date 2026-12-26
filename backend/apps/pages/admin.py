@@ -5,6 +5,7 @@ from django.contrib import admin
 
 from apps.audit.utils import log_action
 from apps.media.models import MediaFile
+from apps.notifications.services import queue_email
 
 from .models import MemorialPage, MilitaryAward, TimelineEntry
 
@@ -44,6 +45,8 @@ class MemorialPageAdmin(admin.ModelAdmin):
     def approve_pages(self, request, queryset):
         """Bulk approve pages from admin panel."""
         for page in queryset.filter(state="moderation"):
+            first_approval = not page.has_published_version
             page.approve(request.user)
             log_action(request.user, "page.approve", page, via="django-admin")
+            queue_email("page_approved" if first_approval else "edit_approved", page.pk)
         self.message_user(request, "Selected pages approved.")

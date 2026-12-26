@@ -303,6 +303,12 @@ export const media = {
   upload: (pageSlug: string, form: FormData) =>
     upload<MediaFile>(`/pages/${pageSlug}/media/`, form),
 
+  setCaption: (pageSlug: string, id: string, caption: string) =>
+    request<MediaFile>(`/pages/${pageSlug}/media/${id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ caption }),
+    }),
+
   delete: (pageSlug: string, id: string) =>
     request<null>(`/pages/${pageSlug}/media/${id}/`, { method: 'DELETE' }),
 };

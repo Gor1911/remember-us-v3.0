@@ -6,7 +6,7 @@ from typing import Any
 
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
 from rest_framework import status, viewsets
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -17,6 +17,7 @@ from apps.audit.utils import log_action
 from apps.media.models import MediaFile, MediaType
 from apps.media.signing import signed_file_url
 from apps.media.transcode import TranscodeError, gif_to_mp4
+from apps.notifications.services import queue_email
 from apps.pages.models import AnimationStatus, MemorialPage
 from apps.qr import services as qr_services
 from apps.qr.models import QRCode
@@ -156,8 +157,9 @@ class QRResolveViewSet(viewsets.ViewSet):
     permission_classes = [AllowAny]
     throttle_scope: str | None = None  # `scan`, set in urls.py
 
-    def resolve(self, request: Request, token: str | None = None) -> Response:
-        """Return {slug} for an active QR of a page guests may see, otherwise one generic 404."""
+    @staticmethod
+    def _slug(request: Request, token: str | None) -> str:
+        """Slug for an active QR of a page guests may see (counts the scan), else a generic 404."""
         qr = (
             QRCode.objects.select_related("page")
             .filter(token=token or "", is_active=True)
@@ -165,8 +167,22 @@ class QRResolveViewSet(viewsets.ViewSet):
         )
         if qr is None or not qr.page.has_guest_version:
             raise NotFound("Not found.")
-        record_qr_scan(request, qr)
-        return success({"slug": qr.page.slug})
+        if request.method != "HEAD":
+            record_qr_scan(request, qr)
+        return qr.page.slug
+
+    def resolve(self, request: Request, token: str | None = None) -> Response:
+        """Return {slug} (fallback page of the frontend)."""
+        return success({"slug": self._slug(request, token)})
+
+    def open(self, request: Request, token: str | None = None) -> HttpResponse:
+        """Redirect a scanned code straight to the memorial. nginx sends /q/<token> here."""
+        response = HttpResponseRedirect(f"/{self._slug(request, token)}")
+        # Temporary and uncached: the family can replace the link or pause the code at any time.
+        response["Cache-Control"] = "no-store"
+        response["Referrer-Policy"] = "no-referrer"
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        return response
 
 
 class PageAdminViewSet(viewsets.ViewSet):
@@ -219,6 +235,7 @@ class PageAdminViewSet(viewsets.ViewSet):
                 raise ValidationError({"file": str(exc)}) from exc
             stem = os.path.splitext(original_name)[0] or "living-portrait"
             file_obj = ContentFile(mp4, name=f"{stem}.mp4")
+        newly_done = page.portrait_animation_status != AnimationStatus.DONE
         with transaction.atomic():
             for old in page.media_files.filter(media_type=MediaType.LIVING_PORTRAIT):
                 old.soft_delete()
@@ -237,6 +254,8 @@ class PageAdminViewSet(viewsets.ViewSet):
             request.user, "living_portrait.upload", page,
             size=file_obj.size, converted_from_gif=serializer.is_gif,
         )
+        if newly_done:  # replacing a finished video is a silent correction
+            queue_email("portrait_ready", page.pk)
         return success(self._detail(request, page))
 
     def living_portrait_delete(self, request: Request, slug: str | None = None) -> Response:

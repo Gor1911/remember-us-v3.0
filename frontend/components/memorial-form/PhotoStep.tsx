@@ -1,19 +1,21 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { CameraIcon, CloseIcon, PlusIcon } from '@/components/ui/icons';
+import { CameraIcon, PlusIcon } from '@/components/ui/icons';
 import { ERROR_TEXT, FOCUS, HINT } from '@/components/ui/styles';
 import { MAX_PHOTOS, type PhotoEntry } from './formTypes';
+import { PhotoCard } from './PhotoCard';
 import { FORMATS_HINT, IMAGE_ACCEPT, screenImages } from './imageFiles';
 
 interface PhotoStepProps {
   photos: PhotoEntry[];
   onAdd: (files: File[]) => void;
   onRemove: (index: number) => void;
+  onCaption: (index: number, caption: string) => void;
 }
 
 /** Gallery photos; the main photo is picked separately on the first step. */
-export const PhotoStep = ({ photos, onAdd, onRemove }: PhotoStepProps) => {
+export const PhotoStep = ({ photos, onAdd, onRemove, onCaption }: PhotoStepProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -69,20 +71,12 @@ export const PhotoStep = ({ photos, onAdd, onRemove }: PhotoStepProps) => {
       )}
 
       {photos.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 items-start gap-x-3 gap-y-5">
           {photos.map((p, i) => (
-            <div key={p.preview} className="relative rounded-[12px] overflow-hidden aspect-square bg-soft">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.preview} alt="" className="w-full h-full object-cover" />
-              <button
-                type="button"
-                aria-label="Remove photo"
-                onClick={() => onRemove(i)}
-                className={`absolute top-1.5 right-1.5 w-11 h-11 rounded-full bg-white/90 text-danger flex items-center justify-center shadow-control transition-opacity hover:opacity-85 ${FOCUS}`}
-              >
-                <CloseIcon className="w-4 h-4" />
-              </button>
-            </div>
+            <PhotoCard
+              key={p.preview} photo={p} position={i + 1}
+              onCaption={(caption) => onCaption(i, caption)} onRemove={() => onRemove(i)}
+            />
           ))}
           {!full && (
             <button
@@ -99,6 +93,7 @@ export const PhotoStep = ({ photos, onAdd, onRemove }: PhotoStepProps) => {
 
       <p className={`${HINT} text-center`}>
         These photos appear in the memorial&apos;s gallery. The main photo is set on the first step.
+        Captions are optional; guests see them when they open a photo.
       </p>
     </div>
   );
