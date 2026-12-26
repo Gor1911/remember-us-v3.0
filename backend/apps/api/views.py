@@ -9,14 +9,13 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.mail import send_mail
 from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
-from django.utils.encoding import force_bytes, force_str
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, ValidationError
@@ -28,6 +27,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.audit.utils import log_action
 from apps.media.models import NON_GALLERY_TYPES, MediaFile, MediaType
+from apps.notifications.services import queue_email
 from apps.pages.models import MemorialPage, PageState
 from apps.qr.models import QRCode, QRScanLog
 from apps.users.models import User
@@ -105,24 +105,9 @@ class AuthViewSet(viewsets.ViewSet):
             raise ValidationError({"email": "Enter a valid email address."}) from None
         user = User.objects.filter(email__iexact=email, is_active=True, is_deleted=False).first()
         if user is not None:
-            uid = urlsafe_base64_encode(force_bytes(user.pk))
-            token = default_token_generator.make_token(user)
-            link = f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?uid={uid}&token={token}"
-            try:
-                send_mail(
-                    subject="Reset your Empire of Legacy password",
-                    message=(
-                        "We received a request to reset your Empire of Legacy password.\n\n"
-                        f"Open this link to choose a new password:\n{link}\n\n"
-                        "If you did not request this, you can ignore this email."
-                    ),
-                    from_email=settings.DEFAULT_FROM_EMAIL,
-                    recipient_list=[user.email],
-                )
-            except Exception:  # noqa: BLE001 — mail failure must not change the response
-                # Same 200 as for unknown emails, otherwise the status reveals the account.
-                # Never log the link: it contains the reset token.
-                logger.exception("Password reset email could not be sent (user %s)", user.pk)
+            # Sent by the worker: a mail failure must not change the response, otherwise the
+            # status would reveal the account.
+            queue_email("password_reset", user.pk)
         return success(None)
 
     @action(detail=False, methods=["post"], url_path="password-reset/confirm")
@@ -300,8 +285,10 @@ class MemorialPageViewSet(viewsets.ViewSet):
     def approve(self, request: Request, slug: str | None = None) -> Response:
         """Approve page (MODERATION → ACTIVE). Admin only."""
         page = get_object_or_404(MemorialPage, slug=slug)
+        first_approval = not page.has_published_version
         page.approve(request.user)
         log_action(request.user, "page.approve", page)
+        queue_email("page_approved" if first_approval else "edit_approved", page.pk)
         return success({"state": page.state})
 
     @action(detail=True, methods=["post"], permission_classes=[IsAdmin])
@@ -311,6 +298,7 @@ class MemorialPageViewSet(viewsets.ViewSet):
         note = request.data.get("note", "")
         page.reject(request.user, note=note)
         log_action(request.user, "page.reject", page, has_note=bool(note))
+        queue_email("changes_requested", page.pk)
         return success({"state": page.state, "moderation_note": page.moderation_note})
 
     @action(detail=False, methods=["get"], url_path="moderation", permission_classes=[IsAdmin])

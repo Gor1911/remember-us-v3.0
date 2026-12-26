@@ -1,4 +1,4 @@
-"""Webhook event handling (idempotent) and confirmation email."""
+"""Webhook event handling (idempotent); queues the confirmation email."""
 from __future__ import annotations
 
 import logging
@@ -6,38 +6,16 @@ from typing import Any
 
 import stripe
 from django.conf import settings
-from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
 
 from apps.audit.utils import log_action
+from apps.notifications.services import queue_email
 from apps.pages.models import AnimationStatus, MemorialPage, PageState
 
 from .models import Payment, PaymentStatus
-from .plans import PLANS
 
 logger = logging.getLogger(__name__)
-
-
-def _send_confirmation(payment: Payment) -> None:
-    """Email the payer. Failures are logged and swallowed (must not break the webhook)."""
-    plan = PLANS.get(payment.package)
-    try:
-        send_mail(
-            subject="Your Empire of Legacy payment is confirmed",
-            message=(
-                f"Thank you. We received your one-time payment for the "
-                f"{plan.name if plan else payment.package} package "
-                f"(${payment.amount_cents / 100:.2f}).\n\n"
-                "Your memorial has been submitted for review. We will notify you once it is "
-                "approved. One-time payment, no renewals; you can download a full archive "
-                "at any time."
-            ),
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[payment.user.email],
-        )
-    except Exception:  # noqa: BLE001
-        logger.exception("Payment confirmation email failed (payment %s)", payment.pk)
 
 
 def _mark_paid(payment: Payment, session: dict[str, Any]) -> bool:
@@ -84,7 +62,7 @@ def _mark_paid(payment: Payment, session: dict[str, Any]) -> bool:
     if already_paid:
         _refund_duplicate(payment)
     else:
-        _send_confirmation(payment)
+        queue_email("payment_confirmed", payment.pk)
     return True
 
 

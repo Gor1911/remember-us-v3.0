@@ -105,7 +105,7 @@ def test_mail_failure_still_200(api_client, owner, monkeypatch):
     def boom(*args, **kwargs):
         raise ConnectionRefusedError("SMTP down")
 
-    monkeypatch.setattr("apps.api.views.send_mail", boom)
+    monkeypatch.setattr("django.core.mail.backends.locmem.EmailBackend.send_messages", boom)
     resp = api_client.post(RESET, {"email": owner.email})
     assert resp.status_code == 200
     assert resp.json() == {"success": True, "data": None}
