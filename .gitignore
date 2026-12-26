@@ -27,6 +27,7 @@ backend/.venv/
 .env.local
 .env.*.local
 infra/.env.prod
+infra/.env.backup
 infra/.htpasswd
 
 # Logs
