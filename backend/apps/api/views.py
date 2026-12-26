@@ -11,7 +11,7 @@ from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import transaction
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Max, Prefetch, QuerySet
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.encoding import force_str
@@ -406,16 +406,21 @@ class MediaFileViewSet(viewsets.ViewSet):
         with transaction.atomic():
             # Serialize concurrent uploads to one page so the limit check holds.
             MemorialPage.objects.select_for_update().filter(pk=page.pk).first()
+            order = 0
             if data["is_primary_portrait"]:
                 # The main photo lives outside the gallery: a new one replaces the old.
                 for old in page.media_files.filter(is_primary_portrait=True):
                     old.soft_delete()
             elif data["media_type"] == MediaType.PHOTO:
                 limit = settings.MAX_GALLERY_PHOTOS
-                if page.media_files.filter(media_type=MediaType.PHOTO).count() >= limit:
+                gallery = page.media_files.filter(media_type=MediaType.PHOTO)
+                if gallery.count() >= limit:
                     raise ValidationError(
                         {"file": f"The gallery is full: up to {limit} photos per memorial."}
                     )
+                # A new photo goes last, as in the form's preview.
+                last = gallery.aggregate(last=Max("order"))["last"]
+                order = 0 if last is None else last + 1
             media = MediaFile.objects.create(
                 page=page,
                 uploaded_by=request.user,
@@ -427,6 +432,7 @@ class MediaFileViewSet(viewsets.ViewSet):
                 is_primary_portrait=data["is_primary_portrait"],
                 caption=data["caption"],
                 alt_text=data["alt_text"],
+                order=order,
             )
             _flag_owner_edit(request, page)
         return success(
