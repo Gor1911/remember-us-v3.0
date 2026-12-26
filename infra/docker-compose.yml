@@ -92,7 +92,7 @@ services:
       INTERNAL_API_URL: http://nginx:8081/api/v1
 
   nginx:
-    image: nginx:1.25-alpine
+    image: nginx:1.30-alpine
     restart: unless-stopped
     ports:
       - "80:80"

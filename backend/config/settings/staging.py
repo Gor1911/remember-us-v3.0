@@ -4,8 +4,10 @@ from __future__ import annotations
 from .prod import *  # noqa: F401, F403
 
 # Local file storage instead of S3
-DEFAULT_FILE_STORAGE = "django.core.files.storage.FileSystemStorage"
-STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 
 # HTTPS is terminated by nginx. HTTPS_ENABLED=true in .env.prod once the site has a certificate:
 # cookies become Secure. nginx (not Django) redirects http -> https and sends HSTS for every

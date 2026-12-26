@@ -3,13 +3,11 @@ FROM python:3.12-slim
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential libpq-dev curl ffmpeg \
+    curl ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    gunicorn==21.2.0 \
-    psycopg2-binary==2.9.9
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 

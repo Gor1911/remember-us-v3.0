@@ -34,7 +34,7 @@ def detect_media_kind(file_obj: IO[bytes]) -> tuple[str, str] | None:
                 return "video", "video/webm"
             return None
 
-        with Image.open(file_obj) as img:
+        with Image.open(file_obj, formats=tuple(IMAGE_FORMATS)) as img:
             fmt = img.format or ""
             img.verify()
         if fmt in IMAGE_FORMATS and ext in IMAGE_FORMATS[fmt][1]:
@@ -56,9 +56,7 @@ def gif_frame_count(file_obj: IO[bytes]) -> int | None:
         return None
     try:
         file_obj.seek(0)
-        with Image.open(file_obj) as img:
-            if img.format != "GIF":
-                return None
+        with Image.open(file_obj, formats=("GIF",)) as img:
             return int(getattr(img, "n_frames", 1))
     except Exception:  # noqa: BLE001 - any parse failure means "not a valid GIF"
         return None
