@@ -68,9 +68,11 @@ echo "==> App directory..."
 mkdir -p "$APP_DIR/infra" "$APP_DIR/backups"
 chown -R "$DEPLOY_USER:$DEPLOY_USER" "$APP_DIR"
 
-echo "==> Daily backup cron (03:00)..."
+echo "==> Backup cron (daily 03:00, restore test monthly)..."
 CRON_LINE="0 3 * * * cd $APP_DIR/infra && bash backup.sh >> $APP_DIR/backups/backup.log 2>&1"
-( crontab -u "$DEPLOY_USER" -l 2>/dev/null | grep -vF "backup.sh" || true; echo "$CRON_LINE" ) | crontab -u "$DEPLOY_USER" -
+# Monthly proof that the off-server copy can be restored (only once .env.backup exists).
+TEST_LINE="30 4 1 * * cd $APP_DIR/infra && [ -f .env.backup ] && bash offsite-backup.sh restore-test >> $APP_DIR/backups/restore-test.log 2>&1"
+( crontab -u "$DEPLOY_USER" -l 2>/dev/null | grep -vF "backup.sh" || true; echo "$CRON_LINE"; echo "$TEST_LINE" ) | crontab -u "$DEPLOY_USER" -
 
 ENV_FILE="$APP_DIR/infra/.env.prod"
 if [ ! -f "$ENV_FILE" ]; then

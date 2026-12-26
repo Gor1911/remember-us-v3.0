@@ -34,7 +34,7 @@ Push to `main` → CI (ruff, pytest, lint, tsc, build) → images pushed to GHCR
 |------|------|
 | Rollback | `bash deploy.sh <previous-commit-sha>` (images must be pullable — `docker login ghcr.io` with a PAT if the package is private) |
 | Logs | `docker compose --env-file .env.prod logs -f backend` |
-| Manual backup | `bash backup.sh` (cron runs it daily at 03:00, keeps 7 days in `/opt/remember-us/backups`) |
+| Manual backup | `bash backup.sh` (cron runs it daily at 03:00, keeps 7 days in `/opt/remember-us/backups`; see Off-server backups) |
 | Root inside the backend image | The image runs as `app` (uid 10001), so `exec`/`run` are unprivileged; add `--user root` when you really need root. `deploy.sh` chowns the media/static volumes back to 10001 |
 | Preview password | edit `PREVIEW_AUTH` in `.env.prod`, then `bash deploy.sh <deployed-commit-sha>` |
 
@@ -85,6 +85,40 @@ retries for about half an hour when the mail server fails. To turn on real deliv
 nginx sends `/q/<token>` to Django (`/api/v1/qr/<token>/open/`), which counts the scan and redirects to the memorial.
 Any error falls back to the frontend page at the same URL, which explains that the code can't be opened.
 
-## Not yet
+## Off-server backups
 
-- Off-server backup copies.
+`backup.sh` keeps 7 days on the server itself. With `infra/.env.backup` in place it also uploads the database and
+media to S3-compatible storage with [restic](https://restic.net): encrypted before upload, only changed data is sent.
+Copies are kept for 14 days and 8 weeks, then erased, so data deleted from the server leaves the backups within
+about two months.
+
+**Set up once** (as `deploy`, in `/opt/remember-us/infra`):
+
+1. Create a private bucket at a different provider than the server, and a key limited to that bucket. Turn on
+   object versioning if the provider has it, with old versions expiring after 30 days: the server's key can delete
+   copies, so this protects them if the server is ever broken into.
+2. `cp .env.backup.example .env.backup && chmod 600 .env.backup`, fill it in.
+3. Save `RESTIC_PASSWORD` and a copy of `.env.prod` in a password manager. Neither is in the backup, and without the
+   password the copies are unreadable.
+4. `bash offsite-backup.sh init && bash backup.sh && bash offsite-backup.sh restore-test`
+5. On a server set up before this feature, re-run `bootstrap.sh` as root to add the monthly restore test to cron.
+
+`restore-test` loads the latest copy into a throwaway PostgreSQL and checks that every media file is there. It needs
+free disk space for one full copy. Logs: `backups/backup.log`, `backups/restore-test.log`. `BACKUP_PING_URL` and
+`RESTORE_TEST_PING_URL` let a monitoring service alert you when either stops succeeding.
+
+**Recover on a new server:** run `bootstrap.sh`, put back `.env.prod` and `.env.backup`, then:
+
+```bash
+cd /opt/remember-us/infra
+DC="docker compose --env-file .env.prod"
+bash offsite-backup.sh restore /opt/remember-us/restore
+$DC up -d --wait db        # database only: the dump must load before migrations create tables
+$DC exec -T db sh -c 'gunzip -c | psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" "$POSTGRES_DB"' \
+  < /opt/remember-us/restore/staging/db.sql.gz
+$DC run --rm --no-deps -T --user root -v /opt/remember-us/restore/app/mediafiles:/from:ro \
+  --entrypoint cp backend -a /from/. /app/mediafiles/
+bash deploy.sh <commit-sha>
+```
+
+Then open a memorial and delete `/opt/remember-us/restore` as root: it holds personal data.

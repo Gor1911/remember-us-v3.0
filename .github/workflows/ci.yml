@@ -157,7 +157,8 @@ jobs:
           ssh vps true
       - name: Upload infra files
         run: |
-          scp -r infra/docker-compose.yml infra/deploy.sh infra/backup.sh infra/.env.prod.example infra/nginx \
+          scp -r infra/docker-compose.yml infra/deploy.sh infra/backup.sh infra/offsite-backup.sh \
+            infra/.env.prod.example infra/.env.backup.example infra/nginx \
             vps:/opt/remember-us/infra/
       - name: Release
         env:
