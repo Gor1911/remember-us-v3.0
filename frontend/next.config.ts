@@ -37,6 +37,7 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  poweredByHeader: false,
   // Pin the workspace root: otherwise Turbopack may infer the repo root (no package.json there)
   // and fail to resolve `@import "tailwindcss"` from globals.css.
   turbopack: { root: __dirname },
@@ -44,6 +45,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: SECURITY_HEADERS },
+      // public/ files have no content hash: cache them for a day, then revalidate in the background.
+      {
+        source: "/images/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+      },
       // Everything except the two public marketing pages is noindex (robots.txt is not access control).
       {
         source: "/:path((?!example$|_next/|images/).+)",
