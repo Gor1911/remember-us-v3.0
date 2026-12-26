@@ -70,6 +70,21 @@ Until launch the whole site asks for a login and password, so outsiders can't op
   and `FRONTEND_URL`. GitHub variable `PUBLIC_SCHEME=https`.
 - HSTS (sent by nginx) is `max-age=86400` without preload for now.
 
+## Email
+
+The `celery` container sends all emails (password reset, payment, approval, changes requested, portrait ready) and
+retries for about half an hour when the mail server fails. To turn on real delivery:
+
+1. Verify the sending domain at the mail service and add its SPF, DKIM and DMARC records to DNS.
+2. In `.env.prod` set `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, the `EMAIL_HOST*` values and a
+   `DEFAULT_FROM_EMAIL` on that domain, then deploy.
+3. Request a password reset for your own account and check that it arrives; errors are in `logs celery`.
+
+## QR links
+
+nginx sends `/q/<token>` to Django (`/api/v1/qr/<token>/open/`), which counts the scan and redirects to the memorial.
+Any error falls back to the frontend page at the same URL, which explains that the code can't be opened.
+
 ## Not yet
 
 - Off-server backup copies.
