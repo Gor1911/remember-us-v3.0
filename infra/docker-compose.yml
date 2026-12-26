@@ -50,7 +50,7 @@ services:
       - -c
       - |
         python manage.py collectstatic --noinput &&
-        gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-2} --timeout 120 --access-logfile -
+        gunicorn config.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers ${GUNICORN_WORKERS:-2} --threads ${GUNICORN_THREADS:-8} --timeout 120 --access-logfile -
 
   celery:
     image: ${IMAGE_PREFIX:-ghcr.io/gor1911/remember-us}-backend:${IMAGE_TAG:-latest}
@@ -88,6 +88,8 @@ services:
     environment:
       NODE_ENV: production
       HOSTNAME: "0.0.0.0"
+      # Server-side requests for guest pages (see the last server block of nginx.conf)
+      INTERNAL_API_URL: http://nginx:8081/api/v1
 
   nginx:
     image: nginx:1.25-alpine

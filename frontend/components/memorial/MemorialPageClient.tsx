@@ -11,20 +11,22 @@ import { ReportButton } from '@/components/memorial/ReportButton';
 import { CookieSettingsButton } from '@/components/consent/CookieSettingsButton';
 import { StateBadge } from '@/components/memorial/StateBadge';
 import { BTN_SM_DARK, FOCUS } from '@/components/ui/styles';
-import { LoadingScreen, ModerationScreen, NotFoundScreen } from '@/components/memorial/MemorialStatusScreens';
+import { LoadingScreen, ModerationScreen, NotFoundScreen, UnavailableScreen } from '@/components/memorial/MemorialStatusScreens';
 import { BRAND_NAME } from '@/components/brand';
 
 interface MemorialPageClientProps {
   slug: string;
   /** Guest version rendered on the server; null when guests may not see this page. */
   initial: MemorialPageDetail | null;
+  /** The server could not be asked, so `initial: null` doesn't mean the page is missing. */
+  unavailable?: boolean;
 }
 
 /**
  * Shows the server-rendered guest version straight away. For a signed-in owner or admin it then
  * swaps in the live record (draft, edit in review) and adds the owner bar.
  */
-export function MemorialPageClient({ slug, initial }: MemorialPageClientProps) {
+export function MemorialPageClient({ slug, initial, unavailable = false }: MemorialPageClientProps) {
   const { user, loading } = useAuthContext();
   const [live, setLive] = useState<MemorialPageDetail | null>(null);
   const [checked, setChecked] = useState(false);
@@ -43,7 +45,10 @@ export function MemorialPageClient({ slug, initial }: MemorialPageClientProps) {
   const memorial = live ?? initial;
   // A guest's answer is final once auth has settled; a signed-in user waits for their own fetch.
   const done = checked || (!loading && !user);
-  if (!memorial) return done ? <NotFoundScreen /> : <LoadingScreen />;
+  if (!memorial) {
+    if (!done) return <LoadingScreen />;
+    return unavailable ? <UnavailableScreen /> : <NotFoundScreen />;
+  }
 
   const privileged = !!live;
   if (memorial.state !== 'active' && !privileged) return <ModerationScreen state={memorial.state} />;

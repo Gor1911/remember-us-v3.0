@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const { hash } = await params;
   if (!isMemorialSlug(hash)) return { title: 'Page not found', robots: ROBOTS };
   // Same request as the page body (deduplicated by `cache`).
-  const memorial = await getGuestMemorial(hash);
+  const { memorial } = await getGuestMemorial(hash);
   if (memorial) {
     const name = [memorial.first_name, memorial.last_name].filter(Boolean).join(' ') || memorial.full_name;
     if (name) return { title: `In memory of ${name}`, robots: ROBOTS, ...GENERIC_SOCIAL };

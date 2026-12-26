@@ -43,6 +43,13 @@ export const NotFoundScreen = () => (
   </StatusCard>
 );
 
+/** The server is busy or unreachable: the memorial itself may be fine. */
+export const UnavailableScreen = () => (
+  <StatusCard icon={<ClockIcon className="w-7 h-7 text-bronze" />} title="We can’t open this page right now">
+    <p>Nothing is wrong with your link. Please try again in a minute.</p>
+  </StatusCard>
+);
+
 export const LoadingScreen = () => (
   <div className="min-h-screen bg-canvas flex flex-col items-center justify-center gap-4" role="status">
     <span className="w-2 h-2 rounded-full bg-bronze animate-pulse motion-reduce:animate-none" aria-hidden="true" />
