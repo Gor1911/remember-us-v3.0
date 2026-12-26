@@ -34,7 +34,8 @@ from .serializers import (
     MemorialPageDetailSerializer,
     animation_source_payload,
 )
-from .views import record_qr_scan, success
+from .uploads import prepared_or_400
+from .views import lock_page_or_404, record_qr_scan, success
 
 
 def get_managed_page(request: Request, slug: str | None) -> MemorialPage:
@@ -227,7 +228,6 @@ class PageAdminViewSet(viewsets.ViewSet):
         serializer.is_valid(raise_exception=True)
         upload = serializer.validated_data["file"]
         original_name = os.path.basename(upload.name)[:255]
-        file_obj = upload
         if serializer.is_gif:
             # Converted before the transaction: it can take a few seconds.
             try:
@@ -236,8 +236,11 @@ class PageAdminViewSet(viewsets.ViewSet):
                 raise ValidationError({"file": str(exc)}) from exc
             stem = os.path.splitext(original_name)[0] or "living-portrait"
             file_obj = ContentFile(mp4, name=f"{stem}.mp4")
-        newly_done = page.portrait_animation_status != AnimationStatus.DONE
+        else:
+            file_obj = prepared_or_400(upload, serializer.mime)
         with transaction.atomic():
+            page = lock_page_or_404(pk=page.pk)
+            newly_done = page.portrait_animation_status != AnimationStatus.DONE
             for old in page.media_files.filter(media_type=MediaType.LIVING_PORTRAIT):
                 old.soft_delete()
             MediaFile.objects.create(
@@ -261,8 +264,8 @@ class PageAdminViewSet(viewsets.ViewSet):
 
     def living_portrait_delete(self, request: Request, slug: str | None = None) -> Response:
         """Soft-delete the video; status goes back to `pending`."""
-        page = self._page(slug)
         with transaction.atomic():
+            page = lock_page_or_404(slug=slug)
             for video in page.media_files.filter(media_type=MediaType.LIVING_PORTRAIT):
                 video.soft_delete()
             page.portrait_animation_status = AnimationStatus.PENDING
@@ -292,8 +295,12 @@ class AnimationSourceViewSet(viewsets.ViewSet):
 
     permission_classes = [IsAuthenticated]
 
-    def _editable_page(self, request: Request, slug: str | None) -> MemorialPage:
+    def _editable_page(
+        self, request: Request, slug: str | None, *, lock: bool = False
+    ) -> MemorialPage:
         page = get_managed_page(request, slug)
+        if lock:  # production may have started since the first check
+            page = lock_page_or_404(pk=page.pk)
         if not request.user.is_admin and not page.animation_source_editable:
             raise AnimationLocked()
         return page
@@ -313,17 +320,17 @@ class AnimationSourceViewSet(viewsets.ViewSet):
         serializer = AnimationSourceSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+        upload = prepared_or_400(data["file"], serializer.mime) if "file" in data else None
 
         with transaction.atomic():
-            MemorialPage.objects.select_for_update().filter(pk=page.pk).first()
-            if "file" in data:
-                upload = data["file"]
+            page = self._editable_page(request, slug, lock=True)
+            if upload is not None:
                 check_upload_allowed(request.user, page, upload.size)
                 source = MediaFile.objects.create(
                     page=page,
                     uploaded_by=request.user,
                     file=upload,
-                    original_filename=os.path.basename(upload.name)[:255],
+                    original_filename=os.path.basename(data["file"].name)[:255],
                     file_size=upload.size,
                     mime_type=serializer.mime,
                     media_type=MediaType.ANIMATION_SOURCE,
@@ -350,7 +357,7 @@ class AnimationSourceViewSet(viewsets.ViewSet):
         """Go back to the main photo; a photo uploaded only as the source is removed."""
         page = self._editable_page(request, slug)
         with transaction.atomic():
-            MemorialPage.objects.select_for_update().filter(pk=page.pk).first()
+            page = self._editable_page(request, slug, lock=True)
             self._drop_uploaded_sources(page)
             page.animation_source = None
             page.save(update_fields=["animation_source", "updated_at"])

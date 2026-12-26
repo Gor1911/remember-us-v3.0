@@ -188,6 +188,7 @@ REST_FRAMEWORK = {
 
 # --- Media upload limits ---
 MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024
+MAX_IMAGE_PIXELS = 60_000_000  # width x height; a decoded photo must fit in memory
 MAX_VIDEO_UPLOAD_BYTES = 200 * 1024 * 1024
 MAX_LIVING_PORTRAIT_BYTES = 100 * 1024 * 1024
 # An animated GIF is accepted as a Living Portrait and converted to MP4 with ffmpeg.
@@ -204,6 +205,11 @@ MAX_NEW_PAGES_PER_DAY = 20  # deleted ones included
 STORAGE_QUOTA_BYTES = 300 * 1024 * 1024
 STORAGE_QUOTA_PER_PAID_PAGE_BYTES = 1024 * 1024 * 1024
 MIN_FREE_DISK_BYTES = 2 * 1024 * 1024 * 1024  # uploads stop below this; the database needs the rest
+
+# How long deleted memorials and files are kept before purge_deleted erases them, and how long
+# QR scans and sign-in attempts are kept
+PURGE_DELETED_AFTER_DAYS = 30
+LOG_RETENTION_DAYS = 90
 RESET_EMAILS_PER_HOUR = 3  # per address
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # non-file request bodies
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # larger files spool to disk

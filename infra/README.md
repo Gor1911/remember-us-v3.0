@@ -88,6 +88,16 @@ retries for about half an hour when the mail server fails. To turn on real deliv
 nginx sends `/q/<token>` to Django (`/api/v1/qr/<token>/open/`), which counts the scan and redirects to the memorial.
 Any error falls back to the frontend page at the same URL, which explains that the code can't be opened.
 
+## Deleted data
+
+A deleted memorial or photo disappears from the site at once and is erased from the disk 30 days later, together
+with QR scan and sign-in records older than 90 days. The nightly `backup.sh` does it when `.env.prod` has
+`PURGE_DELETED=true`. Before turning it on, look at the list:
+`docker compose --env-file .env.prod exec backend python manage.py purge_deleted --dry-run`.
+
+Photos lose their EXIF (place, phone, time) on upload. For photos uploaded before that, run once
+`manage.py strip_photo_metadata --dry-run`, then the same without `--dry-run`.
+
 ## Off-server backups
 
 `backup.sh` keeps 7 days on the server itself. With `infra/.env.backup` in place it also uploads the database and

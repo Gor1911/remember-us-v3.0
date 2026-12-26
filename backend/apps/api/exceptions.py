@@ -56,6 +56,16 @@ class AnimationLocked(exceptions.APIException):
     default_code = "animation_locked"
 
 
+class ContentChanged(exceptions.APIException):
+    """409: the content is not the version the admin has reviewed."""
+
+    status_code = 409
+    default_detail = (
+        "This memorial has changed since you opened it. Open the preview again before approving."
+    )
+    default_code = "content_changed"
+
+
 _CODES: dict[type[Exception], str] = {
     exceptions.ValidationError: "VALIDATION_ERROR",
     exceptions.Throttled: "RATE_LIMITED",

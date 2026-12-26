@@ -124,7 +124,10 @@ class TestErrorEnvelope:
 
     def test_forbidden_envelope(self, api_client, owner, draft_page):
         api_client.force_authenticate(user=owner)
-        response = api_client.post(f"/api/v1/pages/{draft_page.slug}/approve/")
+        response = api_client.post(
+            f"/api/v1/pages/{draft_page.slug}/approve/", {"version": draft_page.content_version},
+            format="json",
+        )
         assert response.status_code == 403
         assert response.data["success"] is False
         assert response.data["code"] == "FORBIDDEN"

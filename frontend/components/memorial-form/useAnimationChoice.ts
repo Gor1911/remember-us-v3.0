@@ -63,9 +63,10 @@ export function useAnimationChoice() {
   const load = useCallback((p: MemorialPageDetail, isAdmin: boolean) => {
     const source = p.animation_source ?? null;
     setStored(source);
-    setStatus(p.portrait_animation_status);
+    const production = p.portrait_animation_status ?? 'none';
+    setStatus(production);
     setVideoUrl(p.portrait_animated_url);
-    setLocked(!isAdmin && !EDITABLE.includes(p.portrait_animation_status));
+    setLocked(!isAdmin && !EDITABLE.includes(production));
     setConsent(false);
     if (source?.media_type === 'animation_source') {
       setUploadState({ id: source.id, preview: source.file_url });

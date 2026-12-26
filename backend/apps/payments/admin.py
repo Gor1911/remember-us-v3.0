@@ -10,8 +10,8 @@ from .models import Payment
 class PaymentAdmin(admin.ModelAdmin):
     """Payments are written by the checkout/webhook flow only."""
 
-    list_display = ["created_at", "package", "amount_cents", "currency", "status", "user"]
-    list_filter = ["status", "package"]
+    list_display = ["created_at", "package", "amount_cents", "currency", "status", "dispute_status", "user"]
+    list_filter = ["status", "dispute_status", "package"]
     search_fields = ["user__email", "stripe_session_id"]
     readonly_fields = [f.name for f in Payment._meta.fields]
 

@@ -26,6 +26,11 @@ PRIVATE_FIELDS = (
 )
 
 
+def version_of(page) -> int:
+    """The content version an admin sees right now."""
+    return MemorialPage.objects.get(pk=page.pk).content_version
+
+
 def page_url(page: MemorialPage, suffix: str = "") -> str:
     return f"/api/v1/pages/{page.slug}/{suffix}"
 
@@ -70,7 +75,9 @@ def live(db, owner, admin_user) -> dict:
     portrait = upload(client, page, is_primary_portrait=True)
     photo = upload(client, page)
     page.submit_for_moderation()
-    resp = auth(APIClient(), admin_user).post(page_url(page, "approve/"))
+    resp = auth(APIClient(), admin_user).post(
+        page_url(page, "approve/"), {"version": version_of(page)}, format="json"
+    )
     assert resp.status_code == 200
     page.refresh_from_db()
     return {"page": page, "portrait": portrait["id"], "photo": photo["id"], "client": client}
@@ -116,7 +123,9 @@ class TestSnapshotOnApprove:
 
     def test_reapprove_refreshes_snapshot(self, edited, admin_user):
         page = edited["page"]
-        assert auth(APIClient(), admin_user).post(page_url(page, "approve/")).status_code == 200
+        assert auth(APIClient(), admin_user).post(
+        page_url(page, "approve/"), {"version": version_of(page)}, format="json"
+    ).status_code == 200
         data = guest_get(page)
         assert data["biography"] == NEW_BIO
         assert {m["id"] for m in data["media_files"]} == {

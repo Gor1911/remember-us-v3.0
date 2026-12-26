@@ -11,7 +11,7 @@ const QUEUE_ITEM = 'bg-white rounded-tile p-5';
 interface ModerationQueueProps {
   items: MemorialPageListItem[];
   busySlug: string | null;
-  onApprove: (slug: string) => void;
+  onApprove: (page: MemorialPageListItem) => void;
   onReject: (slug: string, note: string) => Promise<boolean>;
 }
 
@@ -44,7 +44,7 @@ export const ModerationQueue = ({ items, busySlug, onApprove, onReject }: Modera
                       <TypeIcon type={p.page_type} className="w-4 h-4 shrink-0 text-bronze" />
                       {p.first_name} {p.last_name}
                     </p>
-                    <p className="type-caption text-muted">by {p.owner.display_name || p.owner.email || 'Unknown'}</p>
+                    <p className="type-caption text-muted">by {p.owner?.display_name || p.owner?.email || 'Unknown'}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {p.slug && (
@@ -53,7 +53,7 @@ export const ModerationQueue = ({ items, busySlug, onApprove, onReject }: Modera
                       </Link>
                     )}
                     <button
-                      type="button" disabled={busy} onClick={() => onApprove(p.slug)}
+                      type="button" disabled={busy} onClick={() => onApprove(p)}
                       className={BTN_SM_DARK}
                     >
                       Approve

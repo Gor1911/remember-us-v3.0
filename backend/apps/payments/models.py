@@ -32,6 +32,9 @@ class Payment(BaseModel):
     status = models.CharField(
         max_length=20, choices=PaymentStatus.choices, default=PaymentStatus.PENDING, db_index=True
     )
+    dispute_status = models.CharField(
+        max_length=40, blank=True, help_text="Status of the Stripe dispute; empty when there is none."
+    )
     consent_ai = models.BooleanField(default=False)
 
     class Meta:

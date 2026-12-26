@@ -45,7 +45,7 @@ function livingView(m: MemorialPageDetail, mainPhoto: string | null): LivingView
       unoptimized: !poster || !canOptimizeImage(poster),
     };
   }
-  if (source && m.package_type === 'premium' && IN_PRODUCTION.includes(m.portrait_animation_status)) {
+  if (source && m.package_type === 'premium' && IN_PRODUCTION.includes(m.portrait_animation_status ?? 'none')) {
     return {
       pending: true,
       poster: source,

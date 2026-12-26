@@ -23,6 +23,7 @@ from apps.pages.models import (
     TimelineEntry,
 )
 from apps.pages.snapshot import SNAPSHOT_PAGE_FIELDS, snapshot_caption, snapshot_media_ids
+from apps.payments.issues import payment_issue
 from apps.qr.models import QRCode
 from apps.users.models import User
 
@@ -303,6 +304,7 @@ class MemorialPageListSerializer(serializers.ModelSerializer):
     primary_portrait = serializers.SerializerMethodField()
     animation_source = serializers.SerializerMethodField()
     hidden = serializers.SerializerMethodField()
+    payment_issue = serializers.SerializerMethodField()
 
     class Meta:
         model = MemorialPage
@@ -312,8 +314,14 @@ class MemorialPageListSerializer(serializers.ModelSerializer):
             "owner", "primary_portrait", "moderation_note", "created_at",
             "is_paid", "package_type", "paid_at", "portrait_animation_status",
             "animation_source", "hidden", "hidden_reason", "has_published_version",
+            "content_version", "payment_issue",
         ]
         read_only_fields = fields
+
+    def get_payment_issue(self, obj: MemorialPage) -> str | None:
+        """Admins only: a refund or dispute they have to decide on."""
+        user = getattr(self.context.get("request"), "user", None)
+        return payment_issue(obj) if getattr(user, "is_admin", False) else None
 
     def get_hidden(self, obj: MemorialPage) -> bool:
         """True when an admin took the page down."""
@@ -372,14 +380,16 @@ class MemorialPageDetailSerializer(serializers.ModelSerializer):
             "owner", "approved_at", "memorial_url",
             "timeline_entries", "military_awards", "media_files", "qr_code",
             "is_paid", "package_type", "paid_at", "hidden", "hidden_reason",
-            "has_published_version", "created_at", "updated_at",
+            "has_published_version", "content_version", "created_at", "updated_at",
         ]
         read_only_fields = fields
 
     # Visible only to the page owner and admins.
     PRIVATE_FIELDS = (
         "is_paid", "package_type", "paid_at", "hidden", "hidden_reason", "qr_code",
-        "has_published_version", "animation_source",
+        "has_published_version", "animation_source", "content_version",
+        # Who made the page and how far the Living Portrait is does not concern a visitor
+        "id", "owner", "portrait_animation_status",
     )
 
     def get_hidden(self, obj: MemorialPage) -> bool:
@@ -653,7 +663,8 @@ class MemorialPageUpdateSerializer(MemorialPageContentMixin, serializers.ModelSe
             replace_timeline_and_awards(instance, validated_data)
             for attr, value in validated_data.items():
                 setattr(instance, attr, value)
-            instance.save()
+            # Only what was sent: payment, state and link stay as they are in the database.
+            instance.save(update_fields=[*validated_data, "updated_at"])
         return instance
 
 

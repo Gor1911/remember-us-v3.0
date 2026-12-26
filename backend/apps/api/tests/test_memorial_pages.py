@@ -125,14 +125,20 @@ class TestStateTransitionsAPI:
     def test_admin_approves_page(self, api_client, admin_user, draft_page, owner):
         draft_page.submit_for_moderation()
         api_client.force_authenticate(user=admin_user)
-        response = api_client.post(f"/api/v1/pages/{draft_page.slug}/approve/")
+        response = api_client.post(
+            f"/api/v1/pages/{draft_page.slug}/approve/", {"version": draft_page.content_version},
+            format="json",
+        )
         assert response.status_code == 200
         assert response.data["data"]["state"] == "active"
 
     def test_non_admin_cannot_approve(self, api_client, owner, draft_page):
         draft_page.submit_for_moderation()
         api_client.force_authenticate(user=owner)
-        response = api_client.post(f"/api/v1/pages/{draft_page.slug}/approve/")
+        response = api_client.post(
+            f"/api/v1/pages/{draft_page.slug}/approve/", {"version": draft_page.content_version},
+            format="json",
+        )
         assert response.status_code == 403
 
     def test_admin_rejects_with_note(self, api_client, admin_user, draft_page):

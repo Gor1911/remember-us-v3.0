@@ -306,8 +306,12 @@ export const pages = {
   submit: (slug: string) =>
     request<{ state: string }>(`/pages/${slug}/submit/`, { method: 'POST' }),
 
-  approve: (slug: string) =>
-    request<{ state: string }>(`/pages/${slug}/approve/`, { method: 'POST' }),
+  /** `version`: the content version that was reviewed; CONTENT_CHANGED when there is a newer one. */
+  approve: (slug: string, version: number) =>
+    request<{ state: string }>(`/pages/${slug}/approve/`, {
+      method: 'POST',
+      body: JSON.stringify({ version }),
+    }),
 
   reject: (slug: string, note?: string) =>
     request<{ state: string; moderation_note: string }>(`/pages/${slug}/reject/`, {

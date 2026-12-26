@@ -32,6 +32,8 @@ export interface User {
 export type PackageType = 'standard' | 'premium';
 export type PortraitStatus = 'none' | 'pending' | 'processing' | 'done' | 'failed';
 
+export type PaymentIssue = 'refunded' | 'disputed' | 'dispute_lost';
+
 export type PageState = 'draft' | 'moderation' | 'active';
 export type PageType  = 'civilian' | 'military';
 
@@ -97,7 +99,8 @@ export interface MemorialPageListItem {
   last_name: string;
   birth_date: string | null;
   death_date: string | null;
-  owner: PageOwner;
+  /** Absent for guests. */
+  owner?: PageOwner;
   primary_portrait: string | null;
   /** Admin rejection note — present only if the API exposes it. */
   moderation_note?: string;
@@ -116,6 +119,10 @@ export interface MemorialPageListItem {
   hidden_reason?: string;
   /** Owner/admin only: an approved version exists, so guests keep seeing it while edits are reviewed. */
   has_published_version?: boolean;
+  /** Owner/admin only: grows with every content edit; an approval names the version reviewed. */
+  content_version?: number;
+  /** Admins only, in lists: a refund or dispute to decide on. */
+  payment_issue?: PaymentIssue | null;
 }
 
 export interface MemorialPageDetail extends MemorialPageListItem {
@@ -127,7 +134,6 @@ export interface MemorialPageDetail extends MemorialPageListItem {
   service_end: string | null;
   /** Signed URL of the living portrait video; non-null only when status is 'done'. */
   portrait_animated_url: string | null;
-  portrait_animation_status: PortraitStatus;
   approved_at: string | null;
   memorial_url: string;
   timeline_entries: TimelineEntry[];

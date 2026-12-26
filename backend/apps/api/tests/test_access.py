@@ -186,7 +186,7 @@ class TestQrOpen:
         assert resp.status_code == 302 and resp["Location"] == f"/{active_page.slug}"
         assert resp["Cache-Control"] == "no-store" and resp["Referrer-Policy"] == "no-referrer"
         qr.refresh_from_db()
-        assert qr.scan_count == 1 and qr.scan_logs.get().ip_address == "203.0.113.7"
+        assert qr.scan_count == 1 and qr.scan_logs.count() == 1
 
     def test_head_is_not_a_scan(self, qr):
         assert APIClient().head(f"/api/v1/qr/{qr.token}/open/").status_code == 302

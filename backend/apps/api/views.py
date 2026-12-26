@@ -28,7 +28,6 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.audit.utils import log_action
-from apps.core.net import client_ip
 from apps.media.models import NON_GALLERY_TYPES, MediaFile, MediaType
 from apps.media.quota import check_upload_allowed
 from apps.notifications.services import queue_email
@@ -37,7 +36,7 @@ from apps.qr.models import QRCode, QRScanLog
 from apps.users.models import User
 
 from .auth import clear_refresh_cookie, refresh_token_from
-from .exceptions import PaymentRequired
+from .exceptions import ContentChanged, PaymentRequired
 from .export import build_export_zip
 from .permissions import (
     CanAccessMemorialPage,
@@ -57,6 +56,7 @@ from .serializers import (
     is_privileged,
 )
 from .throttling import allow_reset_email
+from .uploads import prepared_or_400
 
 logger = logging.getLogger(__name__)
 
@@ -257,16 +257,14 @@ class MemorialPageViewSet(viewsets.ViewSet):
 
     def update(self, request: Request, slug: str | None = None) -> Response:
         """Update memorial page content."""
-        page = get_object_or_404(MemorialPage, slug=slug)
-        self._check_page_ownership(request, page)
-        serializer = MemorialPageUpdateSerializer(
-            page, data=request.data, partial=True
-        )
-        serializer.is_valid(raise_exception=True)
         # One transaction: guests never observe unapproved content on an ACTIVE page.
         with transaction.atomic():
+            page = lock_page_or_404(slug=slug)
+            self._check_page_ownership(request, page)
+            serializer = MemorialPageUpdateSerializer(page, data=request.data, partial=True)
+            serializer.is_valid(raise_exception=True)
             serializer.save()
-            _flag_owner_edit(request, page)
+            page.register_edit(by_admin=request.user.is_admin)
         log_action(request.user, "page.update", page, fields=sorted(serializer.validated_data))
         return success(
             MemorialPageDetailSerializer(page, context={"request": request}).data
@@ -274,33 +272,44 @@ class MemorialPageViewSet(viewsets.ViewSet):
 
     def destroy(self, request: Request, slug: str | None = None) -> Response:
         """Soft-delete a memorial page."""
-        page = get_object_or_404(MemorialPage, slug=slug)
-        self._check_page_ownership(request, page)
-        page.soft_delete()
+        with transaction.atomic():
+            page = lock_page_or_404(slug=slug)
+            self._check_page_ownership(request, page)
+            page.soft_delete()
         log_action(request.user, "page.delete", page)
         return success(None, status_code=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["post"])
     def submit(self, request: Request, slug: str | None = None) -> Response:
         """Submit page for moderation (DRAFT → MODERATION)."""
-        page = get_object_or_404(MemorialPage, slug=slug, owner=request.user)
-        # A page that was approved before (has a published version) resubmits edits for free.
-        if (
-            page.state == PageState.DRAFT
-            and not page.is_paid
-            and not page.has_published_version
-            and not request.user.is_admin
-        ):
-            raise PaymentRequired()
-        page.submit_for_moderation()
+        with transaction.atomic():
+            page = lock_page_or_404(slug=slug, owner=request.user)
+            # A page that was approved before (has a published version) resubmits edits for free.
+            if (
+                page.state == PageState.DRAFT
+                and not page.is_paid
+                and not page.has_published_version
+                and not request.user.is_admin
+            ):
+                raise PaymentRequired()
+            page.submit_for_moderation()
         return success({"state": page.state})
 
     @action(detail=True, methods=["post"], permission_classes=[IsAdmin])
     def approve(self, request: Request, slug: str | None = None) -> Response:
-        """Approve page (MODERATION → ACTIVE). Admin only."""
-        page = get_object_or_404(MemorialPage, slug=slug)
-        first_approval = not page.has_published_version
-        page.approve(request.user)
+        """Approve page (MODERATION → ACTIVE). Admin only.
+
+        ``version`` in the body is the ``content_version`` the admin has seen: an edit that
+        arrived after that must be reviewed first.
+        """
+        with transaction.atomic():
+            page = lock_page_or_404(slug=slug)
+            if page.state == PageState.MODERATION and (
+                request.data.get("version") != page.content_version
+            ):
+                raise ContentChanged()
+            first_approval = not page.has_published_version
+            page.approve(request.user)
         log_action(request.user, "page.approve", page)
         queue_email("page_approved" if first_approval else "edit_approved", page.pk)
         return success({"state": page.state})
@@ -308,9 +317,10 @@ class MemorialPageViewSet(viewsets.ViewSet):
     @action(detail=True, methods=["post"], permission_classes=[IsAdmin])
     def reject(self, request: Request, slug: str | None = None) -> Response:
         """Reject page back to DRAFT with a note. Admin only."""
-        page = get_object_or_404(MemorialPage, slug=slug)
         note = request.data.get("note", "")
-        page.reject(request.user, note=note)
+        with transaction.atomic():
+            page = lock_page_or_404(slug=slug)
+            page.reject(request.user, note=note)
         log_action(request.user, "page.reject", page, has_note=bool(note))
         queue_email("changes_requested", page.pk)
         return success({"state": page.state, "moderation_note": page.moderation_note})
@@ -417,10 +427,12 @@ class MediaFileViewSet(viewsets.ViewSet):
         file_obj = data["file"]
         if data["media_type"] == MediaType.VIDEO and not request.user.is_admin:
             raise ValidationError({"file": "Videos can't be added here. Allowed: JPEG, PNG, WebP."})
+        original_name = os.path.basename(file_obj.name)[:255]
+        file_obj = prepared_or_400(file_obj, data["mime_type"])
 
         with transaction.atomic():
             # Serialize concurrent uploads to one page so the limit check holds.
-            MemorialPage.objects.select_for_update().filter(pk=page.pk).first()
+            page = lock_page_or_404(pk=page.pk)
             check_upload_allowed(request.user, page, file_obj.size)
             order = 0
             if data["is_primary_portrait"]:
@@ -441,7 +453,7 @@ class MediaFileViewSet(viewsets.ViewSet):
                 page=page,
                 uploaded_by=request.user,
                 file=file_obj,
-                original_filename=os.path.basename(file_obj.name)[:255],
+                original_filename=original_name,
                 file_size=file_obj.size,
                 mime_type=data["mime_type"],
                 media_type=data["media_type"],
@@ -450,7 +462,7 @@ class MediaFileViewSet(viewsets.ViewSet):
                 alt_text=data["alt_text"],
                 order=order,
             )
-            _flag_owner_edit(request, page)
+            page.register_edit(by_admin=request.user.is_admin)
         return success(
             MediaFileSerializer(media, context={"request": request}).data,
             status_code=status.HTTP_201_CREATED,
@@ -467,9 +479,9 @@ class MediaFileViewSet(viewsets.ViewSet):
         if serializer.validated_data["caption"] != media.caption:
             with transaction.atomic():
                 # Fresh state: an approval that has just landed must send this edit to review.
-                page = MemorialPage.objects.select_for_update().get(pk=page.pk)
+                page = lock_page_or_404(pk=page.pk)
                 serializer.save()
-                _flag_owner_edit(request, page)
+                page.register_edit(by_admin=request.user.is_admin)
         return success(MediaFileSerializer(media, context={"request": request}).data)
 
     def destroy(self, request: Request, page_slug: str | None = None, pk=None) -> Response:
@@ -479,8 +491,9 @@ class MediaFileViewSet(viewsets.ViewSet):
             MediaFile.objects.exclude(media_type__in=NON_GALLERY_TYPES), id=pk, page=page
         )
         with transaction.atomic():
+            page = lock_page_or_404(pk=page.pk)
             media.soft_delete()
-            _flag_owner_edit(request, page)
+            page.register_edit(by_admin=request.user.is_admin)
         return success(None, status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -510,27 +523,23 @@ def record_qr_scan(request: Request, qr: QRCode) -> None:
     qr.record_scan()
     QRScanLog.objects.create(
         qr_code=qr,
-        ip_address=client_ip(request),
         user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
         referrer=request.META.get("HTTP_REFERER", "")[:200],
     )
 
 
-def _flag_owner_edit(request: Request, page: MemorialPage) -> None:
-    """React to a content edit: Owner edits send an ACTIVE page back to MODERATION.
-
-    Guests keep the published snapshot meanwhile. Admin edits of an ACTIVE page
-    are approved by definition, so the snapshot is refreshed to include them.
-    """
-    if not request.user.is_admin:
-        page.mark_edited_by_owner()
-    elif page.state == PageState.ACTIVE:
-        page.refresh_published_snapshot()
+def lock_page_or_404(**lookup) -> MemorialPage:
+    """MemorialPage.lock() for views. Call it inside a transaction."""
+    page = MemorialPage.lock(**lookup)
+    if page is None:
+        raise NotFound("Page not found.")
+    return page
 
 
 def _with_list_relations(qs: QuerySet) -> QuerySet:
-    """Avoid N+1 in list serializers: join owner and source photo, prefetch primary portraits."""
+    """Avoid N+1 in list serializers: join owner and source photo, prefetch portraits, payments."""
     return qs.select_related("owner", "animation_source").prefetch_related(
+        "payments",
         Prefetch(
             "media_files",
             queryset=MediaFile.objects.filter(

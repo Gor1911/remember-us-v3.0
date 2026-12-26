@@ -36,7 +36,7 @@ export function MemorialPageClient({ slug, initial, unavailable = false }: Memor
     let alive = true;
     pages.get(slug).then((res) => {
       if (!alive) return;
-      if (res.success && (user.role === 'admin' || res.data.owner.id === user.id)) setLive(res.data);
+      if (res.success && (user.role === 'admin' || res.data.owner?.id === user.id)) setLive(res.data);
       setChecked(true);
     });
     return () => { alive = false; };

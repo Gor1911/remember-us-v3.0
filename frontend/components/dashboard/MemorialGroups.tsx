@@ -38,7 +38,7 @@ export const MemorialGroups = ({
                 key={p.id}
                 page={p}
                 showOwner={isAdmin}
-                isOwner={p.owner.id === currentUserId}
+                isOwner={!!currentUserId && p.owner?.id === currentUserId}
                 isAdmin={isAdmin}
                 busy={busySlug === p.slug}
                 onSubmit={onSubmit}
