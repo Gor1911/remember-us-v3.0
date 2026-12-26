@@ -3,12 +3,10 @@
 import { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useModal } from '@/app/context/ModalContext';
+import { useModal, type AuthTab } from '@/app/context/ModalContext';
 import { useAuth } from '@/app/hooks/useAuth';
 import { DialogShell } from '@/components/dashboard/DialogShell';
 import { BTN_SUBMIT, FIELD, FOCUS, LABEL, LINK, NOTICE_ERROR } from '@/components/ui/styles';
-
-type Tab = 'login' | 'register';
 
 const TITLE_ID = 'auth-dialog-title';
 const ERROR_ID = 'auth-error';
@@ -19,10 +17,10 @@ export function CreateMemorialModal() {
 }
 
 function ModalForm() {
-  const { closeCreate, authRedirectTo } = useModal();
+  const { closeCreate, authRedirectTo, authTab } = useModal();
   const { login, register, loading, error } = useAuth();
   const router = useRouter();
-  const [tab, setTab] = useState<Tab>('login');
+  const [tab, setTab] = useState<AuthTab>(authTab);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -55,7 +53,7 @@ function ModalForm() {
 
       {/* Tabs — segmented control */}
       <div className="flex gap-1 p-1 rounded-full bg-ink/[0.06]">
-        {(['login', 'register'] as Tab[]).map((t) => (
+        {(['login', 'register'] as AuthTab[]).map((t) => (
           <button
             key={t}
             type="button"
