@@ -249,7 +249,7 @@ class TestWebhook:
         def boom(*args, **kwargs):
             raise OSError("smtp down")
 
-        monkeypatch.setattr("apps.payments.services.send_mail", boom)
+        monkeypatch.setattr("django.core.mail.backends.locmem.EmailBackend.send_messages", boom)
         assert send_event("checkout.session.completed", paid_session()).status_code == 200
         session.refresh_from_db()
         assert session.is_paid

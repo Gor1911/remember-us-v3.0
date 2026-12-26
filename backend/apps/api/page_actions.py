@@ -17,6 +17,7 @@ from apps.audit.utils import log_action
 from apps.media.models import MediaFile, MediaType
 from apps.media.signing import signed_file_url
 from apps.media.transcode import TranscodeError, gif_to_mp4
+from apps.notifications.services import queue_email
 from apps.pages.models import AnimationStatus, MemorialPage
 from apps.qr import services as qr_services
 from apps.qr.models import QRCode
@@ -219,6 +220,7 @@ class PageAdminViewSet(viewsets.ViewSet):
                 raise ValidationError({"file": str(exc)}) from exc
             stem = os.path.splitext(original_name)[0] or "living-portrait"
             file_obj = ContentFile(mp4, name=f"{stem}.mp4")
+        newly_done = page.portrait_animation_status != AnimationStatus.DONE
         with transaction.atomic():
             for old in page.media_files.filter(media_type=MediaType.LIVING_PORTRAIT):
                 old.soft_delete()
@@ -237,6 +239,8 @@ class PageAdminViewSet(viewsets.ViewSet):
             request.user, "living_portrait.upload", page,
             size=file_obj.size, converted_from_gif=serializer.is_gif,
         )
+        if newly_done:  # replacing a finished video is a silent correction
+            queue_email("portrait_ready", page.pk)
         return success(self._detail(request, page))
 
     def living_portrait_delete(self, request: Request, slug: str | None = None) -> Response:
