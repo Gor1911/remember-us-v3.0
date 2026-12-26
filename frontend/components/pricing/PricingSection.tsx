@@ -28,7 +28,7 @@ export function PricingSection() {
     if (isAuthenticated || (typeof window !== 'undefined' && localStorage.getItem('access'))) {
       router.push(target);
     } else {
-      openAuth(target);
+      openAuth(target, 'register');
     }
   };
 
