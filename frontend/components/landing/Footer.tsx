@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import { BRAND_MOTTO, BRAND_NAME, BRAND_SLOGAN } from '@/components/brand';
 import { CookieSettingsButton } from '@/components/consent/CookieSettingsButton';
@@ -73,11 +74,14 @@ export function Footer() {
         </nav>
 
         <div className="mt-10 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Link href="/" className={`type-wordmark text-white no-underline rounded-sm self-start ${FOCUS_ON_DARK}`}>
-              {BRAND_NAME}
-            </Link>
-            <p className="type-utility">{BRAND_SLOGAN}</p>
+          <div className="flex items-center gap-4">
+            <Image src="/images/brand/emblem-light.png" alt="" width={404} height={384} sizes="93px" className="h-[88px] w-auto shrink-0" />
+            <div className="flex flex-col gap-1.5">
+              <Link href="/" className={`type-wordmark text-white no-underline rounded-sm self-start ${FOCUS_ON_DARK}`}>
+                {BRAND_NAME}
+              </Link>
+              <p className="type-utility">{BRAND_SLOGAN}</p>
+            </div>
           </div>
           <p className="type-utility-heading text-white">{BRAND_MOTTO}</p>
         </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ModalProvider, useModal } from '@/app/context/ModalContext';
 import { useAuth } from '@/app/hooks/useAuth';
@@ -30,7 +31,10 @@ function SuccessContent() {
 
   return (
     <main id="main" className="min-h-screen bg-canvas text-ink flex flex-col items-center justify-center px-4 py-24 text-center gap-6">
-      <p className={EYEBROW}>{BRAND_NAME}</p>
+      <div className="flex flex-col items-center gap-3">
+        <Image src="/images/brand/emblem.png" alt="" width={404} height={384} sizes="101px" className="h-24 w-auto" />
+        <p className={EYEBROW}>{BRAND_NAME}</p>
+      </div>
       <div aria-live="polite" className="w-[min(100%,560px)] flex flex-col items-center gap-6">
         {!ready || loading ? (
           <p className="type-body text-muted">Loading…</p>
