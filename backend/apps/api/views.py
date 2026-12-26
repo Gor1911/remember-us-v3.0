@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+from datetime import timedelta
 from uuid import UUID
 
 from django.conf import settings
@@ -14,6 +15,7 @@ from django.db import transaction
 from django.db.models import Max, Prefetch, QuerySet
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
 from rest_framework import serializers, status, viewsets
@@ -27,6 +29,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.audit.utils import log_action
 from apps.media.models import NON_GALLERY_TYPES, MediaFile, MediaType
+from apps.media.quota import check_upload_allowed
 from apps.notifications.services import queue_email
 from apps.pages.models import MemorialPage, PageState
 from apps.qr.models import QRCode, QRScanLog
@@ -51,6 +54,7 @@ from .serializers import (
     guest_media_files,
     is_privileged,
 )
+from .throttling import allow_reset_email
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +109,7 @@ class AuthViewSet(viewsets.ViewSet):
         except DjangoValidationError:
             raise ValidationError({"email": "Enter a valid email address."}) from None
         user = User.objects.filter(email__iexact=email, is_active=True, is_deleted=False).first()
-        if user is not None:
+        if allow_reset_email(email) and user is not None:
             # Sent by the worker: a mail failure must not change the response, otherwise the
             # status would reveal the account.
             queue_email("password_reset", user.pk)
@@ -226,7 +230,10 @@ class MemorialPageViewSet(viewsets.ViewSet):
             data=request.data, context={"request": request}
         )
         serializer.is_valid(raise_exception=True)
-        page = serializer.save()
+        with transaction.atomic():
+            if not request.user.is_admin:
+                _check_page_limits(request.user)
+            page = serializer.save()
         return success(
             MemorialPageDetailSerializer(page, context={"request": request}).data,
             status_code=status.HTTP_201_CREATED,
@@ -402,10 +409,13 @@ class MediaFileViewSet(viewsets.ViewSet):
         upload.is_valid(raise_exception=True)
         data = upload.validated_data
         file_obj = data["file"]
+        if data["media_type"] == MediaType.VIDEO and not request.user.is_admin:
+            raise ValidationError({"file": "Videos can't be added here. Allowed: JPEG, PNG, WebP."})
 
         with transaction.atomic():
             # Serialize concurrent uploads to one page so the limit check holds.
             MemorialPage.objects.select_for_update().filter(pk=page.pk).first()
+            check_upload_allowed(request.user, page, file_obj.size)
             order = 0
             if data["is_primary_portrait"]:
                 # The main photo lives outside the gallery: a new one replaces the old.
@@ -471,6 +481,22 @@ class MediaFileViewSet(viewsets.ViewSet):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _check_page_limits(user: User) -> None:
+    """Limit unpaid drafts and new pages per day. Call it inside the creating transaction."""
+    User.objects.select_for_update().get(pk=user.pk)  # parallel requests take turns
+    drafts = MemorialPage.objects.filter(
+        owner=user, is_paid=False, published_snapshot__isnull=True
+    ).count()
+    if drafts >= settings.MAX_UNPAID_DRAFTS:
+        raise ValidationError(
+            f"You already have {drafts} unpaid memorials. Finish or delete one to start another."
+        )
+    since = timezone.now() - timedelta(days=1)
+    recent = MemorialPage.all_objects.filter(owner=user, created_at__gte=since).count()
+    if recent >= settings.MAX_NEW_PAGES_PER_DAY:
+        raise ValidationError("Too many new memorials today. Please try again tomorrow.")
 
 
 def record_qr_scan(request: Request, qr: QRCode) -> None:

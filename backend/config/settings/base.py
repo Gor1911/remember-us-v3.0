@@ -141,12 +141,15 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
         "rest_framework.throttling.ScopedRateThrottle",
+        "apps.api.throttling.WriteRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "300/min",
         "user": "1000/min",
         "scan": "30/min",
+        "write": "60/min",
         "auth": "10/min",
+        "register": "10/hour",
         "report": "5/hour",
         "consent": "30/hour",
     },
@@ -166,6 +169,15 @@ FFMPEG_BINARY = env("FFMPEG_BINARY", default="ffmpeg")
 GIF_TRANSCODE_TIMEOUT_SECONDS = 60
 MAX_GALLERY_PHOTOS = 10  # per page; the primary portrait is not counted
 MIN_BIOGRAPHY_LENGTH = 20  # characters, after trimming whitespace
+MAX_BIOGRAPHY_LENGTH = 20_000  # same as the form's textarea
+
+# --- Per-account limits ---
+MAX_UNPAID_DRAFTS = 5
+MAX_NEW_PAGES_PER_DAY = 20  # deleted ones included
+STORAGE_QUOTA_BYTES = 300 * 1024 * 1024
+STORAGE_QUOTA_PER_PAID_PAGE_BYTES = 1024 * 1024 * 1024
+MIN_FREE_DISK_BYTES = 2 * 1024 * 1024 * 1024  # uploads stop below this; the database needs the rest
+RESET_EMAILS_PER_HOUR = 3  # per address
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # non-file request bodies
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # larger files spool to disk
 

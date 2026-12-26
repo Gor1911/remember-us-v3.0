@@ -8,6 +8,12 @@ from django.core.cache import cache
 
 
 @pytest.fixture(autouse=True)
+def fast_password_hashing(settings):
+    """The production hasher is slow on purpose, and most tests create users."""
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
+@pytest.fixture(autouse=True)
 def clear_cache():
     """Reset the cache (DRF throttle counters) around every test."""
     cache.clear()

@@ -190,8 +190,8 @@ class TestMediaUpload:
         assert response.status_code == 201
         assert response.data["data"]["media_type"] == "photo"
 
-    def test_valid_video(self, api_client, owner, draft_page):
-        api_client.force_authenticate(user=owner)
+    def test_valid_video(self, api_client, admin_user, draft_page):
+        api_client.force_authenticate(user=admin_user)
         response = api_client.post(self.url(draft_page), {"file": mp4_file()}, format="multipart")
         assert response.status_code == 201
         assert response.data["data"]["media_type"] == "video"

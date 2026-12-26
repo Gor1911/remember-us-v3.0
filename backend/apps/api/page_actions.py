@@ -15,6 +15,7 @@ from rest_framework.response import Response
 
 from apps.audit.utils import log_action
 from apps.media.models import MediaFile, MediaType
+from apps.media.quota import check_upload_allowed
 from apps.media.signing import signed_file_url
 from apps.media.transcode import TranscodeError, gif_to_mp4
 from apps.notifications.services import queue_email
@@ -317,6 +318,7 @@ class AnimationSourceViewSet(viewsets.ViewSet):
             MemorialPage.objects.select_for_update().filter(pk=page.pk).first()
             if "file" in data:
                 upload = data["file"]
+                check_upload_allowed(request.user, page, upload.size)
                 source = MediaFile.objects.create(
                     page=page,
                     uploaded_by=request.user,

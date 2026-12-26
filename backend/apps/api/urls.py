@@ -33,7 +33,7 @@ class ThrottledTokenRefreshView(TokenRefreshView):
 
 
 # Auth
-auth_register = AuthViewSet.as_view({"post": "register"}, throttle_scope="auth")
+auth_register = AuthViewSet.as_view({"post": "register"}, throttle_scope="register")
 auth_password_reset = AuthViewSet.as_view({"post": "password_reset"}, throttle_scope="auth")
 auth_password_reset_confirm = AuthViewSet.as_view(
     {"post": "password_reset_confirm"}, throttle_scope="auth"

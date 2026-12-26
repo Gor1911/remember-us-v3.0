@@ -527,6 +527,11 @@ class MemorialPageContentMixin(serializers.Serializer):
             raise serializers.ValidationError(
                 f"Biography must be at least {minimum} characters."
             )
+        maximum = settings.MAX_BIOGRAPHY_LENGTH
+        if len(value) > maximum:
+            raise serializers.ValidationError(
+                f"Biography must be at most {maximum} characters."
+            )
         return value
 
     def validate(self, attrs: dict) -> dict:
