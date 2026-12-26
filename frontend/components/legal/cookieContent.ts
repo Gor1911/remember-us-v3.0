@@ -127,7 +127,7 @@ export const COOKIE_POLICY: LegalDocument = {
       title: 'Contact',
       body: [
         { kind: 'p', text: 'For questions about this policy or about your personal information, please contact:' },
-        { kind: 'p', text: 'Privacy Contact Email: [INSERT FUNCTIONAL PRIVACY EMAIL]' },
+        { kind: 'p', text: 'Privacy Contact Email: empireoflegacy2027@gmail.com' },
         { kind: 'p', text: `For privacy requests, please use the subject line: PRIVACY REQUEST — ${BRAND_NAME.toUpperCase()}` },
       ],
     },

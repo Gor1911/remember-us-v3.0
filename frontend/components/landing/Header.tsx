@@ -6,6 +6,7 @@ import { useModal } from '@/app/context/ModalContext';
 import { useAuth } from '@/app/hooks/useAuth';
 import { FOCUS } from '@/components/ui/styles';
 import { BRAND_NAME } from '@/components/brand';
+import { BrandMark } from '@/components/ui/BrandMark';
 
 const NAV_LINKS: { label: string; href: string }[] = [
   { label: 'How it works', href: '/#how-it-works' },
@@ -52,6 +53,8 @@ export function Header({ overlay = false }: HeaderProps) {
   const clear = overlay && !scrolled && !menuOpen;
   const displayName = user?.display_name || user?.email?.split('@')[0] || 'Account';
   const linkTone = 'text-ink hover:text-muted';
+  // Account links leave less room: with the logo, wider padding overflows the 1000px row.
+  const navPad = isAuthenticated ? 'px-2 xl:px-2.5' : 'px-3 xl:px-5';
 
   return (
     <header
@@ -63,14 +66,15 @@ export function Header({ overlay = false }: HeaderProps) {
       <div className={`content-1000 flex items-center justify-between ${overlay ? 'h-16 md:h-[72px]' : 'h-16'}`}>
         <Link
           href="/"
-          className={`type-wordmark whitespace-nowrap no-underline text-ink rounded-sm ${FOCUS}`}
+          className={`type-wordmark inline-flex items-center gap-2.5 whitespace-nowrap no-underline text-ink rounded-sm ${FOCUS}`}
         >
+          <BrandMark className="h-8 w-auto shrink-0" />
           {BRAND_NAME}
         </Link>
 
         <nav className="hidden lg:flex items-center" aria-label="Main">
           {NAV_LINKS.map(({ label, href }) => (
-            <Link key={href} href={href} className={`type-action px-3 xl:px-5 py-2 whitespace-nowrap no-underline transition-colors rounded-full ${linkTone} ${FOCUS}`}>
+            <Link key={href} href={href} className={`type-action ${navPad} py-2 whitespace-nowrap no-underline transition-colors rounded-full ${linkTone} ${FOCUS}`}>
               {label}
             </Link>
           ))}
@@ -79,7 +83,7 @@ export function Header({ overlay = false }: HeaderProps) {
         <div className="hidden lg:flex items-center gap-2 min-h-[42px]">
           {!loading && (isAuthenticated ? (
             <>
-              <Link href="/dashboard" className={`type-action px-3 py-2 truncate max-w-[140px] no-underline transition-colors rounded-full ${linkTone} ${FOCUS}`}>
+              <Link href="/dashboard" className={`type-action px-3 py-2 truncate max-w-[120px] no-underline transition-colors rounded-full ${linkTone} ${FOCUS}`}>
                 {displayName}
               </Link>
               <button type="button" onClick={onLogout} className={`type-action px-3 py-2 whitespace-nowrap transition-colors rounded-full ${linkTone} ${FOCUS}`}>

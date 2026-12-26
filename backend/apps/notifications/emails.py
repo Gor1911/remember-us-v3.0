@@ -45,7 +45,11 @@ class Email:
             self.subject, text, settings.DEFAULT_FROM_EMAIL, [self.to]
         )
         message.attach_alternative(
-            render_to_string("notifications/email.html", {"email": self}), "text/html"
+            render_to_string(
+                "notifications/email.html",
+                {"email": self, "logo_url": _frontend("/images/brand/emblem-email.png")},
+            ),
+            "text/html",
         )
         return message
 

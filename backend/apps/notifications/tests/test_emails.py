@@ -124,3 +124,11 @@ def test_closed_account_gets_no_email(owner, active_page, closed):
     type(owner).objects.filter(pk=owner.pk).update(**closed)
     queue_email("page_approved", active_page.pk)
     assert mail.outbox == []
+
+
+def test_html_shows_the_logo_next_to_the_name(owner, settings):
+    settings.FRONTEND_URL = "https://app.example.com/"
+    queue_email("password_reset", owner.pk)
+    html = html_of(mail.outbox[0])
+    assert 'src="https://app.example.com/images/brand/emblem-email.png"' in html
+    assert ">Empire of Legacy</td>" in html  # still there when the client blocks images
