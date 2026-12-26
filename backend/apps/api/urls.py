@@ -56,7 +56,7 @@ page_moderation = MemorialPageViewSet.as_view({"get": "list_moderation"})
 
 # Media
 media_list_create = MediaFileViewSet.as_view({"get": "list", "post": "create"})
-media_delete = MediaFileViewSet.as_view({"delete": "destroy"})
+media_detail = MediaFileViewSet.as_view({"patch": "partial_update", "delete": "destroy"})
 
 # Access (link + QR)
 page_access = PageAccessViewSet.as_view({"get": "access"})
@@ -115,7 +115,7 @@ urlpatterns = [
 
     # --- Media ---
     path("pages/<str:page_slug>/media/", media_list_create, name="media-list"),
-    path("pages/<str:page_slug>/media/<uuid:pk>/", media_delete, name="media-delete"),
+    path("pages/<str:page_slug>/media/<uuid:pk>/", media_detail, name="media-detail"),
 
     path("pages/<str:slug>/access/", page_access, name="page-access"),
     path("pages/<str:slug>/rotate-link/", page_rotate_link, name="page-rotate-link"),

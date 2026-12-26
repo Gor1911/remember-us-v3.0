@@ -20,7 +20,7 @@ from apps.pages.models import (
     PageState,
     TimelineEntry,
 )
-from apps.pages.snapshot import SNAPSHOT_PAGE_FIELDS, snapshot_media_ids
+from apps.pages.snapshot import SNAPSHOT_PAGE_FIELDS, snapshot_caption, snapshot_media_ids
 from apps.qr.models import QRCode
 from apps.users.models import User
 
@@ -169,6 +169,15 @@ class MediaUploadSerializer(serializers.Serializer):
             attrs["media_type"] = MediaType.PHOTO
         attrs["mime_type"] = self._mime
         return attrs
+
+
+class MediaCaptionSerializer(serializers.ModelSerializer):
+    """The only thing that can change on an uploaded photo: its caption."""
+
+    class Meta:
+        model = MediaFile
+        fields = ["caption"]
+        extra_kwargs = {"caption": {"required": True}}
 
 
 # --- Timeline ---
@@ -455,15 +464,21 @@ def media_source_payload(request: Any, source: MediaFile | None) -> dict | None:
 
 
 def guest_snapshot_media(page: MemorialPage) -> list[MediaFile]:
-    """Media of the published snapshot, soft-deleted rows included (gallery order)."""
+    """Media of the published snapshot, soft-deleted rows included (gallery order).
+
+    The rows carry the approved captions, not the live ones: use them for output, never save them.
+    """
     ids = snapshot_media_ids(page.published_snapshot)
     if not ids:
         return []
-    return list(
+    files = list(
         MediaFile.all_objects.select_related("page")
         .filter(page=page, id__in=ids)
         .exclude(media_type__in=NON_GALLERY_TYPES)
     )
+    for media in files:
+        media.caption = snapshot_caption(page.published_snapshot, media.id)
+    return files
 
 
 def guest_media_files(page: MemorialPage) -> list[MediaFile]:
