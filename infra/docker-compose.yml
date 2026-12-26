@@ -1,8 +1,16 @@
+# Container logs are kept for a limited time only: 5 files of 10 MB per service.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
 
   db:
     image: postgres:15-alpine
     restart: unless-stopped
+    logging: *logging
     env_file: .env.prod
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
@@ -19,6 +27,7 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *logging
     volumes:
       - redis_data:/data
     healthcheck:
@@ -33,6 +42,7 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *logging
     env_file: .env.prod
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.staging
@@ -50,7 +60,7 @@ services:
       - -c
       - |
         python manage.py collectstatic --noinput &&
-        gunicorn config.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers ${GUNICORN_WORKERS:-2} --threads ${GUNICORN_THREADS:-8} --timeout 120 --access-logfile -
+        gunicorn config.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers ${GUNICORN_WORKERS:-2} --threads ${GUNICORN_THREADS:-8} --timeout 120
 
   celery:
     image: ${IMAGE_PREFIX:-ghcr.io/gor1911/remember-us}-backend:${IMAGE_TAG:-latest}
@@ -58,6 +68,7 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *logging
     env_file: .env.prod
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.staging
@@ -83,6 +94,7 @@ services:
         BACKEND_MEDIA_HOST: backend
         BACKEND_MEDIA_PORT: "8000"
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - backend
     environment:
@@ -90,10 +102,13 @@ services:
       HOSTNAME: "0.0.0.0"
       # Server-side requests for guest pages (see the last server block of nginx.conf)
       INTERNAL_API_URL: http://nginx:8081/api/v1
+      # false: browsers only report Content-Security-Policy violations in the console
+      CSP_ENFORCE: "${CSP_ENFORCE:-false}"
 
   nginx:
     image: nginx:1.30-alpine
     restart: unless-stopped
+    logging: *logging
     ports:
       - "80:80"
       # TLS. Default: only a host-level :443 passthrough (an SNI router that speaks the PROXY protocol)

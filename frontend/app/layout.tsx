@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { connection } from "next/server";
 import "./globals.css";
 import { AuthProvider } from "@/app/context/AuthContext";
 import { ConsentProvider } from '@/components/consent/ConsentProvider';
@@ -41,11 +42,13 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Rendered per request: the scripts carry the one-time nonce of the CSP header (proxy.ts).
+  await connection();
   return (
     <html lang="en" data-scroll-behavior="smooth" className={`${display.variable} ${text.variable}`}>
       <body className="antialiased">

@@ -63,4 +63,6 @@ LOGGING = {
         "handlers": ["console"],
         "level": "WARNING",
     },
+    # Its warnings quote the address of every 4xx answer, and memorial addresses are private.
+    "loggers": {"django.request": {"level": "ERROR"}},
 }

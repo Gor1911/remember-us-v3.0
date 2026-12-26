@@ -30,5 +30,4 @@ CMD ["gunicorn", "config.wsgi:application", \
      "--worker-class", "gthread", \
      "--workers", "2", \
      "--threads", "8", \
-     "--timeout", "120", \
-     "--access-logfile", "-"]
+     "--timeout", "120"]

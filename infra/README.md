@@ -26,7 +26,9 @@ Push to `main` → CI (ruff, pytest, lint, tsc, build) → images pushed to GHCR
    ```bash
    ssh deploy@<VPS_IP>
    cd /opt/remember-us/infra && docker compose --env-file .env.prod exec backend python manage.py createsuperuser
+   docker compose --env-file .env.prod exec backend python manage.py enroll_admin_totp <email>
    ```
+   The second command prints a QR code for an authenticator app: administrators can't sign in without a code.
 
 ## Day to day
 
@@ -36,6 +38,7 @@ Push to `main` → CI (ruff, pytest, lint, tsc, build) → images pushed to GHCR
 | Logs | `docker compose --env-file .env.prod logs -f backend` |
 | Manual backup | `bash backup.sh` (cron runs it daily at 03:00, keeps 7 days in `/opt/remember-us/backups`; see Off-server backups) |
 | Root inside the backend image | The image runs as `app` (uid 10001), so `exec`/`run` are unprivileged; add `--user root` when you really need root. `deploy.sh` chowns the media/static volumes back to 10001 |
+| New phone for an administrator | `docker compose --env-file .env.prod exec backend python manage.py enroll_admin_totp <email>` |
 | Preview password | edit `PREVIEW_AUTH` in `.env.prod`, then `bash deploy.sh <deployed-commit-sha>` |
 
 ## Private preview (basic auth)
