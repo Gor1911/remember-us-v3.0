@@ -80,6 +80,11 @@ retries for about half an hour when the mail server fails. To turn on real deliv
    `DEFAULT_FROM_EMAIL` on that domain, then deploy.
 3. Request a password reset for your own account and check that it arrives; errors are in `logs celery`.
 
+To start without a sending domain, use a Gmail mailbox instead of step 1: turn on 2-Step Verification, create an app
+password and set `EMAIL_HOST=smtp.gmail.com`, `EMAIL_PORT=587`, `EMAIL_USE_TLS=True`, `EMAIL_HOST_USER` to the full
+address and `EMAIL_HOST_PASSWORD` to the app password without spaces. `DEFAULT_FROM_EMAIL` must use the same address.
+Gmail limits the number of emails per day. The server must be able to reach the port: some hosts block outgoing SMTP.
+
 ## QR links
 
 nginx sends `/q/<token>` to Django (`/api/v1/qr/<token>/open/`), which counts the scan and redirects to the memorial.
