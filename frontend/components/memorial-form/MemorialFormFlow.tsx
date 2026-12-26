@@ -95,7 +95,7 @@ export const MemorialFormFlow = ({ f, mode, isAdmin, slug, previewNotice }: Memo
                 Up to 10 photos for the gallery. Optional — the main photo is set on the first step.
               </p>
             </div>
-            <PhotoStep photos={photos} onAdd={f.addPhotos} onRemove={f.removePhoto} />
+            <PhotoStep photos={photos} onAdd={f.addPhotos} onRemove={f.removePhoto} onCaption={f.setCaption} />
           </div>
         )}
         {step === 'portrait' && (

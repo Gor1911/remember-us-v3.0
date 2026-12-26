@@ -94,7 +94,7 @@ export function useMemorialForm(isAdmin: boolean, mode: 'create' | 'edit') {
       p.media_files
         .filter((m) => m.media_type === 'photo')
         .sort((a, b) => a.order - b.order)
-        .map((m) => ({ id: m.id, preview: m.file_url })),
+        .map((m) => ({ id: m.id, preview: m.file_url, caption: m.caption, savedCaption: m.caption })),
     );
     setRemovedIds([]);
     setEditPremium(p.package_type === 'premium');
@@ -139,6 +139,10 @@ export function useMemorialForm(isAdmin: boolean, mode: 'create' | 'edit') {
     markRemoved(gone.id);
     setPhotos((prev) => prev.filter((p) => p !== gone));
   }, [markRemoved, forgetGallery]);
+
+  const setCaption = useCallback((index: number, caption: string) => {
+    setPhotos((prev) => prev.map((p, i) => (i === index ? { ...p, caption } : p)));
+  }, []);
 
   const portraitStepShown = steps.includes('portrait');
   const animationTarget = resolveChoice(anim.choice, portrait, photos, anim.upload);
@@ -255,7 +259,7 @@ export function useMemorialForm(isAdmin: boolean, mode: 'create' | 'edit') {
 
   return {
     step, steps, setStep, goNext, goBack, plan, setPlan,
-    form, setForm, set, photos, addPhotos, removePhoto, portrait, setPortrait,
+    form, setForm, set, photos, addPhotos, removePhoto, setCaption, portrait, setPortrait,
     anim, animationTarget, needsConsent, portraitStepShown,
     dateErrors, lifeErrors, canNext, submitting, uploadStatus, apiError,
     created, create, saved, save, load, draftSlug, draftWarning, paying, payError,

@@ -5,6 +5,8 @@ import type { MemorialView } from '@/components/memorial/profile/types';
 
 interface MemorialProfileProps {
   view: MemorialView;
+  /** The reviewer sees all photo captions as text. */
+  listCaptions?: boolean;
 }
 
 /**
@@ -19,7 +21,7 @@ interface MemorialProfileProps {
  * No scroll reveal here: a memorial is read, often printed or opened in an in-app browser after
  * a scan, and its words should simply be there.
  */
-export function MemorialProfile({ view }: MemorialProfileProps) {
+export function MemorialProfile({ view, listCaptions }: MemorialProfileProps) {
   return (
     <div className="bg-white text-ink">
       <ProfileHeader view={view} />
@@ -35,7 +37,7 @@ export function MemorialProfile({ view }: MemorialProfileProps) {
           <ProfileStory story={view.story} />
           <ProfileTimeline timeline={view.timeline} />
           <ProfileAwards awards={view.awards} />
-          <ProfilePhotos photos={view.photos} />
+          <ProfilePhotos photos={view.photos} listCaptions={listCaptions} />
         </div>
 
         <aside
