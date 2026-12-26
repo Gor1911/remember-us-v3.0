@@ -57,13 +57,28 @@ export function ProfileTimeline({ timeline }: { timeline: MemorialView['timeline
   );
 }
 
+interface ProfilePhotosProps {
+  photos: MemorialView['photos'];
+  /** For the reviewer: print every caption, since the grid shows them only on hover. */
+  listCaptions?: boolean;
+}
+
 /** Family photos — square grid that opens the lightbox. Hidden when there are none. */
-export function ProfilePhotos({ photos }: { photos: MemorialView['photos'] }) {
+export function ProfilePhotos({ photos, listCaptions }: ProfilePhotosProps) {
   if (photos.length === 0) return null;
+  const captioned = photos.flatMap((p, i) => (p.caption ? [{ id: p.id, position: i + 1, caption: p.caption }] : []));
   return (
     <section aria-labelledby="photos-title">
       <SectionTitle id="photos-title" title="Family photos" meta={`${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}`} />
       <GalleryLightbox photos={photos} />
+      {listCaptions && captioned.length > 0 && (
+        <div className="mt-5 rounded-[16px] bg-sand px-5 py-4 type-caption text-ink">
+          <p className="font-medium">Captions to review</p>
+          <ul className="mt-2 flex flex-col gap-1.5">
+            {captioned.map((c) => <li key={c.id} className="break-words">Photo {c.position}: {c.caption}</li>)}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }

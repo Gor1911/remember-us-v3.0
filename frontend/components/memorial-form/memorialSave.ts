@@ -2,10 +2,11 @@ import { media } from '@/app/lib/api';
 import type { CreatePagePayload, UpdatePagePayload } from '@/app/lib/types';
 import { lifePayload, type FormState, type PhotoEntry } from './formTypes';
 
-function uploadImage(slug: string, file: File, isPortrait: boolean) {
+function uploadImage(slug: string, file: File, isPortrait: boolean, caption = '') {
   const fd = new FormData();
   fd.append('file', file);
   if (isPortrait) fd.append('is_primary_portrait', 'true');
+  if (caption) fd.append('caption', caption);
   return media.upload(slug, fd);
 }
 
@@ -43,6 +44,13 @@ export const updatePayload = (form: FormState) => {
   return p as UpdatePagePayload;
 };
 
+const captionOf = (p: PhotoEntry) => (p.caption ?? '').trim();
+
+/** Stored photos whose caption was added, changed or cleared. */
+export const changedCaptions = (photos: PhotoEntry[]): { id: string; caption: string }[] =>
+  photos.flatMap((p) =>
+    p.id && captionOf(p) !== (p.savedCaption ?? '') ? [{ id: p.id, caption: captionOf(p) }] : []);
+
 interface MediaPlan {
   slug: string;
   portrait: PhotoEntry | null;
@@ -60,7 +68,7 @@ export interface MediaResult {
 
 /**
  * Applies photo changes after the text is saved: removals first, then the main photo (so the cover
- * is in place even if a gallery upload fails), then new gallery photos.
+ * is in place even if a gallery upload fails), then new gallery photos, then captions of stored ones.
  */
 export async function syncMedia({ slug, portrait, photos, removedIds, onStatus }: MediaPlan): Promise<MediaResult> {
   const problems: string[] = [];
@@ -82,11 +90,21 @@ export async function syncMedia({ slug, portrait, photos, removedIds, onStatus }
   let failed = 0;
   for (let i = 0; i < fresh.length; i++) {
     onStatus(`Uploading photo ${i + 1} of ${fresh.length}…`);
-    const up = await uploadImage(slug, fresh[i].file as File, false);
+    const up = await uploadImage(slug, fresh[i].file as File, false, captionOf(fresh[i]));
     if (up.success) uploadedIds.set(fresh[i].preview, up.data.id);
     else failed += 1;
   }
   if (failed > 0) problems.push(`${failed} photo${failed > 1 ? 's' : ''} didn’t upload.`);
   if (problems.length > 0) problems.push('You can add them again from “Edit” on your dashboard.');
+
+  let captionsFailed = 0;
+  for (const { id, caption } of changedCaptions(photos)) {
+    onStatus('Saving captions…');
+    const res = await media.setCaption(slug, id, caption);
+    if (!res.success) captionsFailed += 1;
+  }
+  if (captionsFailed > 0) {
+    problems.push(`${captionsFailed} caption${captionsFailed > 1 ? 's' : ''} didn’t save. Open “Edit” on your dashboard to try again.`);
+  }
   return { problems, uploadedIds };
 }
