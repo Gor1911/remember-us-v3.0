@@ -53,7 +53,7 @@ export default function EditMemorialPage() {
     pages.get(slug).then((res) => {
       if (!alive) return;
       if (!res.success) { setLoadError('We couldn’t open this memorial. Check the link, or go back to your memorials.'); return; }
-      if (res.data.owner.id !== user.id && user.role !== 'admin') {
+      if (res.data.owner?.id !== user.id && user.role !== 'admin') {
         setLoadError('Only the person who created this memorial can change it.');
         return;
       }

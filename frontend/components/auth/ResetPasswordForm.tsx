@@ -1,24 +1,36 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { auth } from '@/app/lib/api';
 import { useModal } from '@/app/context/ModalContext';
 import { LINK, NOTICE_ERROR, NOTICE_SUCCESS } from '@/components/ui/styles';
 import { FIELD_CLASS, LABEL_CLASS, SUBMIT_CLASS } from './fieldStyles';
 
-const noopSubscribe = () => () => {};
-const readSearch = (): string | null => window.location.search;
-const readServer = (): string | null => null;
+interface LinkParams {
+  uid: string;
+  token: string;
+}
+
+/** The emailed link carries its token after `#`; links sent before that change used `?`. */
+function readLink(): LinkParams {
+  const q = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
+  return { uid: q.get('uid') ?? '', token: q.get('token') ?? '' };
+}
 
 const INVALID_LINK = 'This reset link is invalid or has expired. Please request a new one.';
 
 export const ResetPasswordForm = () => {
   const { openAuth } = useModal();
-  // Read the query string on the client only (avoids the useSearchParams Suspense requirement)
-  const search = useSyncExternalStore(noopSubscribe, readSearch, readServer);
-  const q = new URLSearchParams(search ?? '');
-  const params = search === null ? null : { uid: q.get('uid') ?? '', token: q.get('token') ?? '' };
+  const [params, setParams] = useState<LinkParams | null>(null);
+  const read = useRef(false);
+  useEffect(() => {
+    if (read.current) return;
+    read.current = true;
+    setParams(readLink());
+    // The token is a one-time key: keep it out of the address bar and the browser history.
+    window.history.replaceState(null, '', window.location.pathname);
+  }, []);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);

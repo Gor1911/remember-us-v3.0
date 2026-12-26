@@ -30,6 +30,9 @@ Kind = Literal["media", "qr"]
 Audience = Literal["privileged", "guest"]
 _KINDS: tuple[str, ...] = ("media", "qr")
 _GUEST = "g"
+INLINE_TYPES = frozenset(
+    {"image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm"}
+)
 _EXT_RE = re.compile(r"^\.[a-z0-9]{1,5}$")
 
 
@@ -142,6 +145,11 @@ def serve_signed_media(request: HttpRequest, token: str, name: str) -> HttpRespo
     if kind == "qr":
         content_type = "image/png"
 
+    # Only known picture and video types open in the browser; anything else is a download.
+    inline = content_type in INLINE_TYPES
+    if not inline:
+        content_type = "application/octet-stream"
+
     if getattr(settings, "MEDIA_USE_X_ACCEL", False):
         response: HttpResponse = HttpResponse(content_type=content_type)
         response["X-Accel-Redirect"] = "/protected-media/" + quote(field.name)
@@ -150,7 +158,7 @@ def serve_signed_media(request: HttpRequest, token: str, name: str) -> HttpRespo
             response = FileResponse(field.open("rb"), content_type=content_type)
         except (FileNotFoundError, OSError, ValueError):
             raise Http404 from None
-    response["Content-Disposition"] = "inline"
+    response["Content-Disposition"] = "inline" if inline else "attachment"
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = f"private, max-age={remaining}"
     return response

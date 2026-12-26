@@ -30,13 +30,19 @@ REST_FRAMEWORK = {  # noqa: F405
 # Email: SMTP (EMAIL_HOST / EMAIL_HOST_USER / EMAIL_HOST_PASSWORD from env)
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")  # noqa: F405
 
+if EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+    # The console backend would write password reset links to the server's log.
+    EMAIL_BACKEND = "apps.notifications.backends.LogSubjectBackend"
+
 # Behind nginx: Django authorizes media, nginx serves via internal /protected-media/
 # (ignored when S3 storage returns presigned URLs).
 MEDIA_USE_X_ACCEL = env.bool("MEDIA_USE_X_ACCEL", default=True)  # noqa: F405
 
 # S3 media storage
-DEFAULT_FILE_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"
-STATICFILES_STORAGE = "storages.backends.s3boto3.S3StaticStorage"
+STORAGES = {
+    "default": {"BACKEND": "storages.backends.s3boto3.S3Boto3Storage"},
+    "staticfiles": {"BACKEND": "storages.backends.s3boto3.S3StaticStorage"},
+}
 
 LOGGING = {
     "version": 1,
@@ -57,4 +63,6 @@ LOGGING = {
         "handlers": ["console"],
         "level": "WARNING",
     },
+    # Its warnings quote the address of every 4xx answer, and memorial addresses are private.
+    "loggers": {"django.request": {"level": "ERROR"}},
 }

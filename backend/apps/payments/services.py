@@ -13,6 +13,7 @@ from apps.audit.utils import log_action
 from apps.notifications.services import queue_email
 from apps.pages.models import AnimationStatus, MemorialPage, PageState
 
+from .issues import DISPUTE_FINAL
 from .models import Payment, PaymentStatus
 
 logger = logging.getLogger(__name__)
@@ -28,8 +29,8 @@ def _mark_paid(payment: Payment, session: dict[str, Any]) -> bool:
         payment = Payment.objects.select_for_update().select_related("page", "user").get(
             pk=payment.pk
         )
-        if payment.status == PaymentStatus.PAID:
-            return False
+        if payment.status in (PaymentStatus.PAID, PaymentStatus.REFUNDED):
+            return False  # a repeated event must not undo a refund
         payment.status = PaymentStatus.PAID
         payment.stripe_payment_intent_id = str(session.get("payment_intent") or "")
         if session.get("amount_total"):
@@ -117,10 +118,44 @@ def _set_status(payment: Payment, new_status: str, action: str, allowed_from: se
         log_action(None, action, payment, package=payment.package, page_id=str(payment.page_id))
 
 
+def _record_dispute(dispute: dict[str, Any]) -> None:
+    """Remember the state of a dispute for the administrators. Events may arrive out of order."""
+    intent, new_status = dispute.get("payment_intent"), str(dispute.get("status") or "")[:40]
+    if not intent or not new_status:
+        return
+    with transaction.atomic():
+        payment = (
+            Payment.objects.select_for_update().filter(stripe_payment_intent_id=intent).first()
+        )
+        if payment is None or payment.dispute_status in DISPUTE_FINAL | {new_status}:
+            return
+        payment.dispute_status = new_status
+        payment.save(update_fields=["dispute_status", "updated_at"])
+        log_action(
+            None, "payment.dispute", payment, status=new_status, page_id=str(payment.page_id)
+        )
+
+
+def _wrong_mode(event: dict[str, Any]) -> bool:
+    """True for a test event on a live key, or the other way round."""
+    if "livemode" not in event:
+        return False
+    live_key = settings.STRIPE_SECRET_KEY.startswith(("sk_live_", "rk_live_"))
+    return bool(event["livemode"]) != live_key
+
+
 def handle_event(event: dict[str, Any]) -> None:
     """Dispatch a verified Stripe event. Unknown events and unknown sessions are ignored."""
     event_type = event.get("type", "")
     obj = (event.get("data") or {}).get("object") or {}
+
+    if _wrong_mode(event):
+        logger.warning("Stripe event %s ignored: its mode does not match the key", event.get("id"))
+        return
+
+    if event_type.startswith("charge.dispute."):
+        _record_dispute(obj)
+        return
 
     if event_type == "charge.refunded":
         intent = obj.get("payment_intent")

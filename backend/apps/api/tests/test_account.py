@@ -43,7 +43,7 @@ class TestTermsConsent:
         settings.LEGAL_TERMS_VERSION = "test-v1"
         resp = api_client.post(
             REGISTER,
-            {"email": "n@test.com", "password": "secret123", "display_name": "N",
+            {"email": "n@test.com", "password": "Garden-gate-41", "display_name": "N",
              "accept_terms": True},
             format="json",
         )
@@ -51,7 +51,7 @@ class TestTermsConsent:
         user = User.objects.get(email="n@test.com")
         assert user.terms_accepted_at is not None
         assert user.terms_version == "test-v1"
-        token = login(api_client, "n@test.com").json()["access"]
+        token = login(api_client, "n@test.com", "Garden-gate-41").json()["access"]
         api_client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
         data = api_client.get("/api/v1/auth/me/").json()["data"]
         assert data["terms_version"] == "test-v1"

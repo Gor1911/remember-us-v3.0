@@ -134,6 +134,18 @@ class MemorialPage(BaseModel):
         ),
     )
 
+    content_version = models.PositiveIntegerField(
+        default=0,
+        editable=False,
+        help_text="Grows with every content edit. An approval names the version that was reviewed.",
+    )
+    purged_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        editable=False,
+        help_text="When a deleted page kept for its payments lost its content (purge_deleted).",
+    )
+
     class Meta:
         verbose_name = "Memorial Page"
         verbose_name_plural = "Memorial Pages"
@@ -242,16 +254,32 @@ class MemorialPage(BaseModel):
         self.moderation_note = note
         self.save(update_fields=["state", "moderation_note", "updated_at"])
 
-    def mark_edited_by_owner(self) -> None:
-        """Any Owner edit on ACTIVE resets to MODERATION (rule requirement).
+    @classmethod
+    def lock(cls, **lookup) -> MemorialPage | None:
+        """The current row, locked until the transaction ends (None when there is no such page).
 
-        Guests keep seeing ``published_snapshot`` (the last approved version) until
-        an admin approves the edit. Callers must not invoke this for Admin edits;
-        admins do not un-publish.
+        Everything that decides by the page's state or changes its content starts here: a copy
+        read earlier may be out of date.
         """
+        return cls.objects.select_for_update().filter(**lookup).first()
+
+    def register_edit(self, *, by_admin: bool) -> None:
+        """React to a content edit. Call it on a locked page, after the edit is stored.
+
+        An owner's edit sends an ACTIVE page back to MODERATION; guests keep seeing
+        ``published_snapshot`` until it is approved. An admin's edit of an ACTIVE page is approved
+        by definition, so the snapshot is refreshed to include it.
+        """
+        self.content_version += 1
+        fields = ["content_version", "updated_at"]
         if self.state == PageState.ACTIVE:
-            self.state = PageState.MODERATION
-            self.save(update_fields=["state", "updated_at"])
+            if by_admin:
+                self.published_snapshot = self.build_published_snapshot()
+                fields.append("published_snapshot")
+            else:
+                self.state = PageState.MODERATION
+                fields.append("state")
+        self.save(update_fields=fields)
 
     def hide(self, reason: str) -> None:
         """Take the page down (admin takedown). Hidden pages 404 for everyone but owner/admin."""
@@ -290,11 +318,6 @@ class MemorialPage(BaseModel):
             captured_at=timezone.now(),
             media_captions=captions,
         )
-
-    def refresh_published_snapshot(self) -> None:
-        """Re-capture the snapshot from live content (admin edit of an ACTIVE page)."""
-        self.published_snapshot = self.build_published_snapshot()
-        self.save(update_fields=["published_snapshot", "updated_at"])
 
     # --- Helpers ---
 

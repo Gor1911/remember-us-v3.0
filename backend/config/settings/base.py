@@ -17,7 +17,7 @@ ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
 # --- Apps ---
 DJANGO_APPS = [
-    "django.contrib.admin",
+    "apps.core.admin_config.SecureAdminConfig",  # django.contrib.admin with a second factor
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -30,6 +30,9 @@ THIRD_PARTY_APPS = [
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
+    "axes",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "django_filters",
     "storages",
 ]
@@ -58,9 +61,11 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.api.middleware.NoIndexMiddleware",
+    "axes.middleware.AxesMiddleware",  # must stay last
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -92,6 +97,25 @@ DATABASES["default"]["CONN_MAX_AGE"] = 60
 
 # --- Custom Auth ---
 AUTH_USER_MODEL = "users.User"
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",  # refuses locked-out sign-ins before the password check
+    "django.contrib.auth.backends.ModelBackend",
+]
+
+# --- Second factor for administrators (manage.py enroll_admin_totp <email>) ---
+ADMIN_OTP_REQUIRED = env.bool("ADMIN_OTP_REQUIRED", default=True)
+OTP_TOTP_ISSUER = "Empire of Legacy"
+OTP_ADMIN_HIDE_SENSITIVE_DATA = True
+
+# --- Failed sign-ins: one address trying one account is locked out for a while ---
+AXES_FAILURE_LIMIT = 10
+AXES_COOLOFF_TIME = 0.25  # hours
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_RESET_ON_SUCCESS = True
+AXES_ENABLE_ACCESS_FAILURE_LOG = True
+AXES_CLIENT_IP_CALLABLE = "apps.core.net.client_ip"
+AXES_USERNAME_CALLABLE = "apps.users.login_guard.login_name"
+AXES_VERBOSE = False
 
 # --- Password Validation ---
 AUTH_PASSWORD_VALIDATORS = [
@@ -130,6 +154,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    # JSON only: no HTML API browser
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.OrderingFilter",
@@ -141,12 +167,16 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
         "rest_framework.throttling.ScopedRateThrottle",
+        "apps.api.throttling.WriteRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "anon": "300/min",
         "user": "1000/min",
         "scan": "30/min",
+        "write": "60/min",
         "auth": "10/min",
+        "register": "10/hour",
+        "refresh": "60/min",
         "report": "5/hour",
         "consent": "30/hour",
     },
@@ -158,6 +188,7 @@ REST_FRAMEWORK = {
 
 # --- Media upload limits ---
 MAX_IMAGE_UPLOAD_BYTES = 15 * 1024 * 1024
+MAX_IMAGE_PIXELS = 60_000_000  # width x height; a decoded photo must fit in memory
 MAX_VIDEO_UPLOAD_BYTES = 200 * 1024 * 1024
 MAX_LIVING_PORTRAIT_BYTES = 100 * 1024 * 1024
 # An animated GIF is accepted as a Living Portrait and converted to MP4 with ffmpeg.
@@ -166,6 +197,20 @@ FFMPEG_BINARY = env("FFMPEG_BINARY", default="ffmpeg")
 GIF_TRANSCODE_TIMEOUT_SECONDS = 60
 MAX_GALLERY_PHOTOS = 10  # per page; the primary portrait is not counted
 MIN_BIOGRAPHY_LENGTH = 20  # characters, after trimming whitespace
+MAX_BIOGRAPHY_LENGTH = 20_000  # same as the form's textarea
+
+# --- Per-account limits ---
+MAX_UNPAID_DRAFTS = 5
+MAX_NEW_PAGES_PER_DAY = 20  # deleted ones included
+STORAGE_QUOTA_BYTES = 300 * 1024 * 1024
+STORAGE_QUOTA_PER_PAID_PAGE_BYTES = 1024 * 1024 * 1024
+MIN_FREE_DISK_BYTES = 2 * 1024 * 1024 * 1024  # uploads stop below this; the database needs the rest
+
+# How long deleted memorials and files are kept before purge_deleted erases them, and how long
+# QR scans and sign-in attempts are kept
+PURGE_DELETED_AFTER_DAYS = 30
+LOG_RETENTION_DAYS = 90
+RESET_EMAILS_PER_HOUR = 3  # per address
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # non-file request bodies
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024  # larger files spool to disk
 
@@ -181,6 +226,8 @@ SIMPLE_JWT = {
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
 }
+
+REFRESH_TOKEN_ROTATE_AFTER = timedelta(days=1)
 
 # --- Legal ---
 LEGAL_TERMS_VERSION = env("LEGAL_TERMS_VERSION", default="draft-2026-10")

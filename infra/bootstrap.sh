@@ -59,13 +59,15 @@ install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "/home/$DEPLOY_USER/.ssh"
 AUTH_KEYS="/home/$DEPLOY_USER/.ssh/authorized_keys"
 touch "$AUTH_KEYS"
 if [ -n "$CI_PUBKEY" ] && ! grep -qF "$CI_PUBKEY" "$AUTH_KEYS"; then
-    echo "$CI_PUBKEY" >> "$AUTH_KEYS"
+    # restrict: commands and file copies only, no port or agent forwarding, no terminal
+    echo "restrict $CI_PUBKEY" >> "$AUTH_KEYS"
 fi
 chown "$DEPLOY_USER:$DEPLOY_USER" "$AUTH_KEYS"
 chmod 600 "$AUTH_KEYS"
 
 echo "==> App directory..."
 mkdir -p "$APP_DIR/infra" "$APP_DIR/backups"
+chmod 700 "$APP_DIR/backups"
 chown -R "$DEPLOY_USER:$DEPLOY_USER" "$APP_DIR"
 
 echo "==> Backup cron (daily 03:00, restore test monthly)..."

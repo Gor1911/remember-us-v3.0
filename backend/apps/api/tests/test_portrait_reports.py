@@ -51,7 +51,6 @@ class TestLivingPortrait:
         assert media.mime_type == "video/mp4" and media.uploaded_by == admin_user
 
         public = APIClient().get(f"/api/v1/pages/{active_page.slug}/").json()["data"]
-        assert public["portrait_animation_status"] == "done"
         url = public["portrait_animated_url"]
         assert "/media/s/" in url
         served = Client().get(url.replace("http://testserver", ""))
@@ -66,7 +65,6 @@ class TestLivingPortrait:
         admin.post(lp_url(active_page, "status/"), {"status": "processing"}, format="json")
         public = APIClient().get(f"/api/v1/pages/{active_page.slug}/").json()["data"]
         assert public["portrait_animated_url"] is None
-        assert public["portrait_animation_status"] == "processing"
 
         upload_lp(admin, active_page, file=video("c.webm", WEBM))
         assert MediaFile.objects.filter(page=active_page, media_type="living_portrait").count() == 1
@@ -235,7 +233,8 @@ class TestOwnerAdminFields:
         for client in (APIClient(), auth(APIClient(), other_owner)):
             data = client.get(detail).json()["data"]
             assert not any(f in data for f in PRIVATE_FIELDS)
-            assert "portrait_animated_url" in data and "portrait_animation_status" in data
+            assert "portrait_animated_url" in data
+            assert not {"id", "owner", "portrait_animation_status", "content_version"} & set(data)
             assert "moderation_note" not in data
 
     def test_qr_not_leaked_to_guests(self, owner, active_page):
@@ -251,7 +250,7 @@ class TestAuditEntries:
         auth(APIClient(), owner).post(f"/api/v1/pages/{draft_page.slug}/submit/")
         admin.post(f"/api/v1/pages/{draft_page.slug}/reject/", {"note": "secret note"}, format="json")
         auth(APIClient(), owner).post(f"/api/v1/pages/{draft_page.slug}/submit/")
-        admin.post(f"/api/v1/pages/{draft_page.slug}/approve/")
+        admin.post(f"/api/v1/pages/{draft_page.slug}/approve/", {"version": 0}, format="json")
         assert auth(APIClient(), owner).get(f"/api/v1/pages/{draft_page.slug}/export/").status_code == 200
 
         victim = make_user("victim@test.com", "owner")

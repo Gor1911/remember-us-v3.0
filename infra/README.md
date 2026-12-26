@@ -26,7 +26,9 @@ Push to `main` → CI (ruff, pytest, lint, tsc, build) → images pushed to GHCR
    ```bash
    ssh deploy@<VPS_IP>
    cd /opt/remember-us/infra && docker compose --env-file .env.prod exec backend python manage.py createsuperuser
+   docker compose --env-file .env.prod exec backend python manage.py enroll_admin_totp <email>
    ```
+   The second command prints a QR code for an authenticator app: administrators can't sign in without a code.
 
 ## Day to day
 
@@ -36,6 +38,7 @@ Push to `main` → CI (ruff, pytest, lint, tsc, build) → images pushed to GHCR
 | Logs | `docker compose --env-file .env.prod logs -f backend` |
 | Manual backup | `bash backup.sh` (cron runs it daily at 03:00, keeps 7 days in `/opt/remember-us/backups`; see Off-server backups) |
 | Root inside the backend image | The image runs as `app` (uid 10001), so `exec`/`run` are unprivileged; add `--user root` when you really need root. `deploy.sh` chowns the media/static volumes back to 10001 |
+| New phone for an administrator | `docker compose --env-file .env.prod exec backend python manage.py enroll_admin_totp <email>` |
 | Preview password | edit `PREVIEW_AUTH` in `.env.prod`, then `bash deploy.sh <deployed-commit-sha>` |
 
 ## Private preview (basic auth)
@@ -89,6 +92,26 @@ Gmail limits the number of emails per day. The server must be able to reach the 
 
 nginx sends `/q/<token>` to Django (`/api/v1/qr/<token>/open/`), which counts the scan and redirects to the memorial.
 Any error falls back to the frontend page at the same URL, which explains that the code can't be opened.
+
+## Isolation
+
+- Networks: `front` (nginx, frontend), `app` (nginx, backend, celery), `data` (backend, celery, db, redis; no
+  internet). The frontend cannot reach Django, PostgreSQL or Redis directly.
+- Redis asks for `REDIS_PASSWORD` (`openssl rand -hex 32`); the same value goes into `REDIS_URL`,
+  `CELERY_BROKER_URL` and `CELERY_RESULT_BACKEND`. `deploy.sh` checks these settings before it changes anything.
+- The CI key in `~deploy/.ssh/authorized_keys` starts with `restrict`. A user in the `docker` group is as powerful
+  as root, so the real protection is on GitHub: protected `main` and a required reviewer for the `production`
+  environment.
+
+## Deleted data
+
+A deleted memorial or photo disappears from the site at once and is erased from the disk 30 days later, together
+with QR scan and sign-in records older than 90 days. The nightly `backup.sh` does it when `.env.prod` has
+`PURGE_DELETED=true`. Before turning it on, look at the list:
+`docker compose --env-file .env.prod exec backend python manage.py purge_deleted --dry-run`.
+
+Photos lose their EXIF (place, phone, time) on upload. For photos uploaded before that, run once
+`manage.py strip_photo_metadata --dry-run`, then the same without `--dry-run`.
 
 ## Off-server backups
 

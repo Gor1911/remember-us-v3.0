@@ -12,9 +12,12 @@ from apps.api.tests.conftest import auth
 from apps.notifications import services
 from apps.notifications.services import queue_email
 from apps.notifications.tasks import send_email
+from apps.pages.models import MemorialPage
 
 
 def act(user, page, action, **data):
+    if action == "approve":
+        data["version"] = MemorialPage.objects.get(pk=page.pk).content_version
     return auth(APIClient(), user).post(f"/api/v1/pages/{page.slug}/{action}/", data, format="json")
 
 
@@ -26,7 +29,7 @@ def test_first_approval_then_edit_approval(owner, admin_user, draft_page):
     draft_page.submit_for_moderation()
     assert act(admin_user, draft_page, "approve").status_code == 200
     draft_page.refresh_from_db()
-    draft_page.mark_edited_by_owner()
+    draft_page.register_edit(by_admin=False)
     assert act(admin_user, draft_page, "approve").status_code == 200
     assert [m.subject for m in mail.outbox] == [
         "Your memorial is approved", "Your changes are live",

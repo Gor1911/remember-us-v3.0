@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { hasSession } from '@/app/lib/api';
 
 export type AuthTab = 'login' | 'register';
 
@@ -44,8 +45,7 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
 
   // If already logged in → go straight to /memorial/new, else open modal
   const handleCreateClick = useCallback(() => {
-    const token = typeof window !== 'undefined' && localStorage.getItem('access');
-    if (token) {
+    if (hasSession()) {
       router.push('/memorial/new');
     } else {
       setAuthTab('register');

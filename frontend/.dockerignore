@@ -1,0 +1,12 @@
+# Dependencies and the build are made inside the image
+node_modules/
+.next/
+out/
+.env
+.env.*
+.hallmark/
+.impeccable/
+tsconfig.tsbuildinfo
+npm-debug.log*
+Dockerfile
+.dockerignore

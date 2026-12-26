@@ -5,6 +5,8 @@ from datetime import date
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
@@ -21,6 +23,7 @@ from apps.pages.models import (
     TimelineEntry,
 )
 from apps.pages.snapshot import SNAPSHOT_PAGE_FIELDS, snapshot_caption, snapshot_media_ids
+from apps.payments.issues import payment_issue
 from apps.qr.models import QRCode
 from apps.users.models import User
 
@@ -83,6 +86,15 @@ class UserCreateSerializer(serializers.ModelSerializer):
         if User.objects.filter(email__iexact=email).exists():
             raise serializers.ValidationError("An account with this email already exists.")
         return email
+
+    def validate(self, attrs: dict) -> dict:
+        """Same password rules as in the password reset."""
+        candidate = User(email=attrs["email"], display_name=attrs.get("display_name", ""))
+        try:
+            validate_password(attrs["password"], candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)}) from None
+        return attrs
 
     def create(self, validated_data: dict) -> User:
         """Create user with hashed password. New users get Owner role so they can create pages."""
@@ -292,6 +304,7 @@ class MemorialPageListSerializer(serializers.ModelSerializer):
     primary_portrait = serializers.SerializerMethodField()
     animation_source = serializers.SerializerMethodField()
     hidden = serializers.SerializerMethodField()
+    payment_issue = serializers.SerializerMethodField()
 
     class Meta:
         model = MemorialPage
@@ -301,8 +314,14 @@ class MemorialPageListSerializer(serializers.ModelSerializer):
             "owner", "primary_portrait", "moderation_note", "created_at",
             "is_paid", "package_type", "paid_at", "portrait_animation_status",
             "animation_source", "hidden", "hidden_reason", "has_published_version",
+            "content_version", "payment_issue",
         ]
         read_only_fields = fields
+
+    def get_payment_issue(self, obj: MemorialPage) -> str | None:
+        """Admins only: a refund or dispute they have to decide on."""
+        user = getattr(self.context.get("request"), "user", None)
+        return payment_issue(obj) if getattr(user, "is_admin", False) else None
 
     def get_hidden(self, obj: MemorialPage) -> bool:
         """True when an admin took the page down."""
@@ -361,14 +380,16 @@ class MemorialPageDetailSerializer(serializers.ModelSerializer):
             "owner", "approved_at", "memorial_url",
             "timeline_entries", "military_awards", "media_files", "qr_code",
             "is_paid", "package_type", "paid_at", "hidden", "hidden_reason",
-            "has_published_version", "created_at", "updated_at",
+            "has_published_version", "content_version", "created_at", "updated_at",
         ]
         read_only_fields = fields
 
     # Visible only to the page owner and admins.
     PRIVATE_FIELDS = (
         "is_paid", "package_type", "paid_at", "hidden", "hidden_reason", "qr_code",
-        "has_published_version", "animation_source",
+        "has_published_version", "animation_source", "content_version",
+        # Who made the page and how far the Living Portrait is does not concern a visitor
+        "id", "owner", "portrait_animation_status",
     )
 
     def get_hidden(self, obj: MemorialPage) -> bool:
@@ -527,6 +548,11 @@ class MemorialPageContentMixin(serializers.Serializer):
             raise serializers.ValidationError(
                 f"Biography must be at least {minimum} characters."
             )
+        maximum = settings.MAX_BIOGRAPHY_LENGTH
+        if len(value) > maximum:
+            raise serializers.ValidationError(
+                f"Biography must be at most {maximum} characters."
+            )
         return value
 
     def validate(self, attrs: dict) -> dict:
@@ -637,7 +663,8 @@ class MemorialPageUpdateSerializer(MemorialPageContentMixin, serializers.ModelSe
             replace_timeline_and_awards(instance, validated_data)
             for attr, value in validated_data.items():
                 setattr(instance, attr, value)
-            instance.save()
+            # Only what was sent: payment, state and link stay as they are in the database.
+            instance.save(update_fields=[*validated_data, "updated_at"])
         return instance
 
 

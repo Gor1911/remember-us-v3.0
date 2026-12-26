@@ -29,6 +29,12 @@ find "$BACKUP_DIR" -maxdepth 1 \( -name 'db-*.sql.gz' -o -name 'media-*.tar.gz' 
 
 echo "Backup $TS done: $(du -sh "$BACKUP_DIR" | cut -f1) total in $BACKUP_DIR"
 
+# Erase what was deleted more than 30 days ago, right after a fresh copy exists. Off until somebody has
+# read the output of `purge_deleted --dry-run` and set PURGE_DELETED=true in .env.prod.
+if grep -q '^PURGE_DELETED=true' .env.prod; then
+    $DC exec -T backend python manage.py purge_deleted || echo "[!] purge_deleted failed" >&2
+fi
+
 if [ -f .env.backup ]; then
     cp "$BACKUP_DIR/db-$TS.sql.gz" "$BACKUP_DIR/offsite/db.sql.gz"
     bash offsite-backup.sh push

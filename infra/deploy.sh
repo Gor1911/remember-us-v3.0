@@ -3,6 +3,7 @@
 # Called by CI after images are pushed to GHCR; also usable by hand for rollback:
 #   cd /opt/remember-us/infra && bash deploy.sh <commit-sha>
 set -euo pipefail
+umask 077  # the dumps and .env files hold personal data and passwords
 
 cd "$(dirname "$0")"
 
@@ -12,6 +13,27 @@ BACKUP_DIR="/opt/remember-us/backups"
 
 if [ ! -f .env.prod ]; then
     echo "[!] infra/.env.prod is missing — run bootstrap.sh first." >&2
+    exit 1
+fi
+
+# Settings this release needs: checked before anything is touched.
+setting() { sed -n "s/^$1=//p" .env.prod | tail -n 1 | tr -d '\r'; }
+problems=""
+redis_password="$(setting REDIS_PASSWORD)"
+case "$redis_password" in
+    ""|*CHANGE_ME*|*[!A-Za-z0-9]*) problems+="  REDIS_PASSWORD: set it to letters and digits (openssl rand -hex 32)"$'\n' ;;
+    *) for name in REDIS_URL CELERY_BROKER_URL CELERY_RESULT_BACKEND; do
+           case "$(setting "$name")" in
+               "redis://:$redis_password@redis:6379/"*) ;;
+               *) problems+="  $name: must be redis://:<REDIS_PASSWORD>@redis:6379/<number>"$'\n' ;;
+           esac
+       done ;;
+esac
+if [ "$(setting PUBLIC_SCHEME)" = "https" ] && [ "$(setting HTTPS_ENABLED | tr 'A-Z' 'a-z')" = "false" ]; then
+    problems+="  HTTPS_ENABLED: must be true on an https site"$'\n'
+fi
+if [ -n "$problems" ]; then
+    printf '[!] Nothing was changed. Fix infra/.env.prod first:\n%s' "$problems" >&2
     exit 1
 fi
 
@@ -43,6 +65,7 @@ fi
 echo "==> Deploying image tag: $IMAGE_TAG"
 
 mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 if [ -n "$($DC ps --status running -q db)" ]; then
     echo "==> Pre-deploy database backup..."
     $DC exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' \

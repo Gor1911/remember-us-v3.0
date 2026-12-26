@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { auth, AUTH_EXPIRED_EVENT } from '@/app/lib/api';
+import { auth, AUTH_EXPIRED_EVENT, hasSession } from '@/app/lib/api';
 import type { User } from '@/app/lib/types';
 import { clearMemorialDraft } from '@/components/memorial-form/draftStorageKey';
 
@@ -10,7 +10,9 @@ interface AuthCtx {
   loading: boolean;
   error: string | null;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
+  /** The password was right and the account also needs a code from an authenticator app. */
+  needsCode: boolean;
+  login: (email: string, password: string, code?: string) => Promise<boolean>;
   register: (email: string, password: string, display_name: string, accept_terms: boolean) => Promise<boolean>;
   logout: () => void;
 }
@@ -20,6 +22,7 @@ const AuthContext = createContext<AuthCtx>({
   loading: true,
   error: null,
   isAuthenticated: false,
+  needsCode: false,
   login: async () => false,
   register: async () => false,
   logout: () => {},
@@ -31,10 +34,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser]       = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError]     = useState<string | null>(null);
+  const [needsCode, setNeedsCode] = useState(false);
 
   const fetchMe = useCallback(async () => {
-    const token = typeof window !== 'undefined' && localStorage.getItem('access');
-    if (!token) { setUser(null); setLoading(false); return; }
+    if (!hasSession()) { setUser(null); setLoading(false); return; }
     const res = await auth.me();
     if (res.success) {
       setUser(res.data);
@@ -54,12 +57,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, code = '') => {
     setLoading(true);
     setError(null);
-    const res = await auth.login(email, password);
+    const res = await auth.login(email, password, code);
+    setNeedsCode(!res.success && (res.code === 'OTP_REQUIRED' || res.code === 'OTP_INVALID'));
     if (!res.success) {
-      setError(res.error);
+      setError(res.code === 'OTP_REQUIRED' ? null : res.error);
       setLoading(false);
       return false;
     }
@@ -87,7 +91,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, error, isAuthenticated: !!user, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, error, isAuthenticated: !!user, needsCode, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

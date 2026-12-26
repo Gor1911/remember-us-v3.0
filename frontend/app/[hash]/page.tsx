@@ -12,6 +12,6 @@ interface MemorialPageProps {
  */
 export default async function MemorialPage({ params }: MemorialPageProps) {
   const { hash } = await params;
-  const initial = await getGuestMemorial(hash);
-  return <MemorialPageClient slug={hash} initial={initial} />;
+  const { memorial, unavailable } = await getGuestMemorial(hash);
+  return <MemorialPageClient slug={hash} initial={memorial} unavailable={unavailable} />;
 }

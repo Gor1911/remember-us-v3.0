@@ -66,6 +66,7 @@ export function useDraftAutosave(
     const stored = read(ownerId as string);
     if (stored && !isEmpty(stored.form)) {
       restore(stored.form, stored.plan);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-time read of browser storage
       setRestoredAt(stored.savedAt);
     }
     ready.current = true;

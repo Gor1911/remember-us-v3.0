@@ -1,9 +1,17 @@
+# Container logs are kept for a limited time only: 5 files of 10 MB per service.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
 
   db:
     image: postgres:15-alpine
     restart: unless-stopped
-    env_file: .env.prod
+    logging: *logging
+    networks: [data]
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -19,10 +27,17 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    logging: *logging
+    networks: [data]
+    environment:
+      # redis-cli of the health check reads the password from here
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}  # deploy.sh refuses an empty one
+    # Through the image's entrypoint, which switches from root to the redis user
+    command: ["sh", "-c", 'exec docker-entrypoint.sh redis-server --requirepass "$$REDISCLI_AUTH"']
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -33,6 +48,8 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *logging
+    networks: [app, data]
     env_file: .env.prod
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.staging
@@ -50,7 +67,7 @@ services:
       - -c
       - |
         python manage.py collectstatic --noinput &&
-        gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-2} --timeout 120 --access-logfile -
+        gunicorn config.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers ${GUNICORN_WORKERS:-2} --threads ${GUNICORN_THREADS:-8} --timeout 120
 
   celery:
     image: ${IMAGE_PREFIX:-ghcr.io/gor1911/remember-us}-backend:${IMAGE_TAG:-latest}
@@ -58,6 +75,8 @@ services:
       context: ../backend
       dockerfile: Dockerfile
     restart: unless-stopped
+    logging: *logging
+    networks: [app, data]
     env_file: .env.prod
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.staging
@@ -83,15 +102,23 @@ services:
         BACKEND_MEDIA_HOST: backend
         BACKEND_MEDIA_PORT: "8000"
     restart: unless-stopped
+    logging: *logging
+    networks: [front]
     depends_on:
       - backend
     environment:
       NODE_ENV: production
       HOSTNAME: "0.0.0.0"
+      # Server-side requests for guest pages (see the last server block of nginx.conf)
+      INTERNAL_API_URL: http://nginx:8081/api/v1
+      # false: browsers only report Content-Security-Policy violations in the console
+      CSP_ENFORCE: "${CSP_ENFORCE:-false}"
 
   nginx:
-    image: nginx:1.25-alpine
+    image: nginx:1.30-alpine
     restart: unless-stopped
+    logging: *logging
+    networks: [front, app]
     ports:
       - "80:80"
       # TLS. Default: only a host-level :443 passthrough (an SNI router that speaks the PROXY protocol)
@@ -115,6 +142,13 @@ services:
     depends_on:
       - backend
       - frontend
+
+# A container reaches only what it needs: the frontend sees nginx and neither Django nor the database.
+networks:
+  front:
+  app:
+  data:
+    internal: true  # no way out to the internet
 
 volumes:
   postgres_data:

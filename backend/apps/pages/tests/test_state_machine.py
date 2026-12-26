@@ -83,11 +83,11 @@ class TestStateMachine:
         draft_page.approve(admin)
         assert draft_page.state == PageState.ACTIVE
 
-        draft_page.mark_edited_by_owner()
+        draft_page.register_edit(by_admin=False)
         assert draft_page.state == PageState.MODERATION
 
     def test_edit_on_draft_does_not_change_state(self, draft_page):
-        draft_page.mark_edited_by_owner()
+        draft_page.register_edit(by_admin=False)
         assert draft_page.state == PageState.DRAFT
 
     def test_is_active_property(self, draft_page, admin):

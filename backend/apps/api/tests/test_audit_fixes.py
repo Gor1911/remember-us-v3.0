@@ -124,7 +124,10 @@ class TestErrorEnvelope:
 
     def test_forbidden_envelope(self, api_client, owner, draft_page):
         api_client.force_authenticate(user=owner)
-        response = api_client.post(f"/api/v1/pages/{draft_page.slug}/approve/")
+        response = api_client.post(
+            f"/api/v1/pages/{draft_page.slug}/approve/", {"version": draft_page.content_version},
+            format="json",
+        )
         assert response.status_code == 403
         assert response.data["success"] is False
         assert response.data["code"] == "FORBIDDEN"
@@ -190,8 +193,8 @@ class TestMediaUpload:
         assert response.status_code == 201
         assert response.data["data"]["media_type"] == "photo"
 
-    def test_valid_video(self, api_client, owner, draft_page):
-        api_client.force_authenticate(user=owner)
+    def test_valid_video(self, api_client, admin_user, draft_page):
+        api_client.force_authenticate(user=admin_user)
         response = api_client.post(self.url(draft_page), {"file": mp4_file()}, format="multipart")
         assert response.status_code == 201
         assert response.data["data"]["media_type"] == "video"
@@ -313,13 +316,13 @@ class TestDraftRetrievalMatrix:
 
 class TestClientIp:
     def test_remote_addr_used_unless_trusted(self, rf, settings):
-        from apps.api.views import _get_client_ip
+        from apps.core.net import client_ip
 
         request = rf.get("/", REMOTE_ADDR="1.2.3.4", HTTP_X_FORWARDED_FOR="6.6.6.6, 5.5.5.5")
         settings.TRUST_X_FORWARDED_FOR = False
-        assert _get_client_ip(request) == "1.2.3.4"
+        assert client_ip(request) == "1.2.3.4"
         settings.TRUST_X_FORWARDED_FOR = True
-        assert _get_client_ip(request) == "5.5.5.5"
+        assert client_ip(request) == "5.5.5.5"
 
 
 class TestListQueries:

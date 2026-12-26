@@ -69,7 +69,6 @@ class QRScanLog(models.Model):
 
     qr_code = models.ForeignKey(QRCode, on_delete=models.CASCADE, related_name="scan_logs")
     scanned_at = models.DateTimeField(auto_now_add=True, db_index=True)
-    ip_address = models.GenericIPAddressField(null=True, blank=True)
     user_agent = models.CharField(max_length=500, blank=True)
     referrer = models.URLField(blank=True)
 

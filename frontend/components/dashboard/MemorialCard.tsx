@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { SITE_HOST, canOptimizeImage } from '@/app/lib/config';
-import type { MemorialPageListItem } from '@/app/lib/types';
+import type { MemorialPageListItem, PaymentIssue } from '@/app/lib/types';
 import { QrIcon } from '@/components/ui/icons';
 import { BTN_SM, BTN_SM_DARK, BTN_SM_SOFT, CARD } from '@/components/ui/styles';
 import { StatePill } from './StatePill';
@@ -27,6 +27,12 @@ interface MemorialCardProps {
   /** Refresh the list after an admin action. */
   onChanged?: () => void;
 }
+
+const PAYMENT_ISSUE: Record<PaymentIssue, string> = {
+  refunded: 'The payment was refunded. Decide whether to hide this memorial.',
+  disputed: 'The payment is disputed. Answer it in Stripe.',
+  dispute_lost: 'The payment dispute was lost. Decide whether to hide this memorial.',
+};
 
 const TAG = 'inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-0.5 type-utility font-medium text-ink';
 
@@ -59,7 +65,7 @@ export const MemorialCard = ({
             {year(page.birth_date)} — {year(page.death_date)}
           </p>
           {showOwner && (
-            <p className="type-caption text-muted truncate">Owner: {page.owner.display_name || page.owner.email || 'Unknown'}</p>
+            <p className="type-caption text-muted truncate">Owner: {page.owner?.display_name || page.owner?.email || 'Unknown'}</p>
           )}
         </div>
       </div>
@@ -85,6 +91,12 @@ export const MemorialCard = ({
       {premium && portrait !== 'none' && (
         <p className="type-caption text-ink">
           Living Portrait: <span className="text-muted">{PORTRAIT_STATUS_LABEL[portrait]}</span>
+        </p>
+      )}
+
+      {isAdmin && page.payment_issue && (
+        <p className="rounded-[14px] bg-danger/[0.08] px-3.5 py-2.5 type-caption font-medium text-danger">
+          {PAYMENT_ISSUE[page.payment_issue]}
         </p>
       )}
 

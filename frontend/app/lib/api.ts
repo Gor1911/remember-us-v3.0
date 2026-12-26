@@ -3,7 +3,6 @@ import type {
   AnimationSource,
   ApiError,
   ApiResponse,
-  Tokens,
   User,
   RegisterPayload,
   MemorialPageListItem,
@@ -27,20 +26,46 @@ const BASE = API_BASE;
 /** Window event fired when the session can no longer be refreshed. */
 export const AUTH_EXPIRED_EVENT = 'auth:expired';
 
-// ─── Token storage (client-side only) ─────────────────────────────────────────
+// ─── Session (client-side only) ───────────────────────────────────────────────
+//
+// The access token lives in memory only. The refresh token is an HttpOnly cookie that scripts
+// cannot read, so localStorage keeps just a mark that this browser is signed in: without it a guest
+// page would ask the server for a session on every visit.
 
-const storage = {
-  get access()  { return typeof window !== 'undefined' ? localStorage.getItem('access')  : null; },
-  get refresh() { return typeof window !== 'undefined' ? localStorage.getItem('refresh') : null; },
-  set(tokens: Tokens) {
-    localStorage.setItem('access',  tokens.access);
-    localStorage.setItem('refresh', tokens.refresh);
-  },
-  clear() {
-    localStorage.removeItem('access');
-    localStorage.removeItem('refresh');
-  },
-};
+const SESSION_MARK = 'eol:signed-in';
+/** Where tokens were stored before the cookie. Handed over once, then deleted. */
+const OLD_KEYS = ['access', 'refresh'];
+
+let accessToken: string | null = null;
+
+const oldRefreshToken = () => localStorage.getItem('refresh');
+
+/** True when this browser has a session (it may still turn out to have ended). */
+export const hasSession = (): boolean =>
+  typeof window !== 'undefined' && (localStorage.getItem(SESSION_MARK) !== null || oldRefreshToken() !== null);
+
+function startSession(access: string) {
+  accessToken = access;
+  for (const key of OLD_KEYS) localStorage.removeItem(key);
+  localStorage.setItem(SESSION_MARK, '1');
+}
+
+function endSession() {
+  accessToken = null;
+  for (const key of [SESSION_MARK, ...OLD_KEYS]) localStorage.removeItem(key);
+}
+
+const announceEnd = () => window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+
+// Signing out in one tab signs out the others.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === SESSION_MARK && e.newValue === null) {
+      accessToken = null;
+      announceEnd();
+    }
+  });
+}
 
 // ─── Response parsing ─────────────────────────────────────────────────────────
 
@@ -79,63 +104,62 @@ async function safeFetch(url: string, init: RequestInit): Promise<Response | nul
 
 const NETWORK_ERROR = fail('Network error — check your connection', 'NETWORK_ERROR');
 
-// ─── Token refresh (single-flight, handles rotating refresh tokens) ───────────
+// ─── Token refresh (single-flight) ────────────────────────────────────────────
 //
-// Refresh tokens are single-use: the server blacklists one as soon as it is rotated. Open tabs
-// share the tokens in localStorage, so a refresh is serialised across tabs with the Web Locks
-// API, and a tab that finds the token already rotated by another tab simply uses the new one.
+// The server replaces the refresh cookie about once a day and then refuses the old one. A refresh
+// is serialised across tabs with the Web Locks API, so each tab sends the current cookie.
 
 const REFRESH_LOCK = 'eol-token-refresh';
 
 let refreshing: Promise<boolean> | null = null;
 
-async function rotate(current: string): Promise<boolean> {
-  // Another tab rotated it while this one waited for the lock: nothing to do.
-  const latest = storage.refresh;
-  if (latest && latest !== current) return true;
-
+async function renewAccess(): Promise<boolean> {
+  const old = oldRefreshToken();
   const res = await safeFetch(`${BASE}/auth/token/refresh/`, {
     method: 'POST',
+    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh: current }),
+    body: JSON.stringify(old ? { refresh: old } : {}),
   });
   if (res?.ok) {
     try {
-      const data = await res.json() as { access?: string; refresh?: string };
+      const data = await res.json() as { access?: string };
       if (data.access) {
-        // ROTATE_REFRESH_TOKENS: store the new refresh, fall back to the old one
-        storage.set({ access: data.access, refresh: data.refresh ?? current });
+        startSession(data.access);
         return true;
       }
     } catch { /* fall through */ }
+    return false;
   }
   // Only a definitive auth rejection should end the session, not a network blip
-  if (res && res.status !== 401 && res.status !== 400 && res.status !== 403) return false;
-  if (res) {
-    // Lost a race with a tab that has no Web Locks support: keep its fresh tokens.
-    const now = storage.refresh;
-    if (now && now !== current) return true;
-    storage.clear();
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  if (res && [400, 401, 403].includes(res.status)) {
+    endSession();
+    announceEnd();
   }
   return false;
 }
 
 function refreshTokens(): Promise<boolean> {
   if (refreshing) return refreshing;
-  const current = storage.refresh;
-  if (!current) return Promise.resolve(false);
+  if (!hasSession()) return Promise.resolve(false);
 
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-  // The lock is held until rotate() settles (the callback returns its promise).
+  // The lock is held until renewAccess() settles (the callback returns its promise).
   const run = locks
     ? new Promise<boolean>((resolve, reject) => {
-        locks.request(REFRESH_LOCK, () => rotate(current).then(resolve, reject)).catch(reject);
+        locks.request(REFRESH_LOCK, () => renewAccess().then(resolve, reject)).catch(reject);
       })
-    : rotate(current);
+    : renewAccess();
   const pending = run.finally(() => { refreshing = null; });
   refreshing = pending;
   return pending;
+}
+
+/** Adds the access token, asking for one first when the page has just been loaded. */
+async function authorize(headers: Headers): Promise<Headers> {
+  if (!accessToken) await refreshTokens();
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  return headers;
 }
 
 // ─── Core fetch with auto token-refresh ───────────────────────────────────────
@@ -145,14 +169,13 @@ async function request<T>(
   init: RequestInit = {},
   retry = true,
 ): Promise<ApiResponse<T>> {
-  const headers = new Headers(init.headers);
+  const headers = await authorize(new Headers(init.headers));
   if (init.body !== undefined) headers.set('Content-Type', 'application/json');
-  if (storage.access) headers.set('Authorization', `Bearer ${storage.access}`);
 
   const res = await safeFetch(`${BASE}${path}`, { ...init, headers });
   if (!res) return NETWORK_ERROR;
 
-  if (res.status === 401 && retry && storage.refresh) {
+  if (res.status === 401 && retry && hasSession()) {
     if (await refreshTokens()) return request<T>(path, init, false);
   }
 
@@ -162,13 +185,12 @@ async function request<T>(
 // ─── Multipart upload (no Content-Type — browser sets boundary) ───────────────
 
 async function upload<T>(path: string, form: FormData, retry = true): Promise<ApiResponse<T>> {
-  const headers = new Headers();
-  if (storage.access) headers.set('Authorization', `Bearer ${storage.access}`);
+  const headers = await authorize(new Headers());
 
   const res = await safeFetch(`${BASE}${path}`, { method: 'POST', headers, body: form });
   if (!res) return NETWORK_ERROR;
 
-  if (res.status === 401 && retry && storage.refresh) {
+  if (res.status === 401 && retry && hasSession()) {
     if (await refreshTokens()) return upload<T>(path, form, false);
   }
   return parse<T>(res);
@@ -180,26 +202,26 @@ export const auth = {
   register: (payload: RegisterPayload) =>
     request<User>('/auth/register/', { method: 'POST', body: JSON.stringify(payload) }),
 
-  login: async (email: string, password: string): Promise<ApiResponse<Tokens>> => {
-    // simplejwt returns raw { access, refresh } — no envelope
+  /** `otp`: code from an authenticator app, asked for with `OTP_REQUIRED` (administrators only). */
+  login: async (email: string, password: string, otp = ''): Promise<ApiResponse<null>> => {
+    // Success is a raw { access }, no envelope; the refresh token arrives as a cookie
     const res = await safeFetch(`${BASE}/auth/token/`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...(otp && { otp }) }),
     });
     if (!res) return NETWORK_ERROR;
 
-    let data: { access?: string; refresh?: string; detail?: string } = {};
+    let data: { access?: string; error?: string; code?: string } = {};
     try { data = await res.json(); } catch { /* non-JSON body */ }
 
-    if (res.ok && data.access && data.refresh) {
-      const tokens: Tokens = { access: data.access, refresh: data.refresh };
-      storage.set(tokens);
-      return { success: true, data: tokens };
+    if (res.ok && data.access) {
+      startSession(data.access);
+      return { success: true, data: null };
     }
-    if (res.status === 401) {
-      return fail(data.detail ?? 'Invalid email or password', 'AUTH_FAILED');
-    }
+    if (data.code?.startsWith('OTP_')) return fail(data.error ?? 'Enter your code', data.code);
+    if (res.status === 401) return fail('Invalid email or password', 'AUTH_FAILED');
     if (res.status === 429) return fail('Too many attempts, try again later', 'RATE_LIMITED');
     return fail('Something went wrong, please try again', 'SERVER_ERROR');
   },
@@ -220,14 +242,15 @@ export const auth = {
 
   /** Ends this session on the server too (the refresh token is blacklisted), then forgets it here. */
   logout: () => {
-    const refresh = storage.refresh;
-    storage.clear();
-    if (!refresh) return;
+    if (!hasSession()) return;
+    const old = oldRefreshToken();
+    endSession();
     // Fire and forget: signing out must never wait for, or fail on, the network.
     void safeFetch(`${BASE}/auth/logout/`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh }),
+      body: JSON.stringify(old ? { refresh: old } : {}),
       keepalive: true,
     });
   },
@@ -236,13 +259,12 @@ export const auth = {
 // ─── Binary download (owner/admin archive) ────────────────────────────────────
 
 async function download(path: string, retry = true): Promise<ApiResponse<Blob>> {
-  const headers = new Headers();
-  if (storage.access) headers.set('Authorization', `Bearer ${storage.access}`);
+  const headers = await authorize(new Headers());
 
   const res = await safeFetch(`${BASE}${path}`, { headers });
   if (!res) return NETWORK_ERROR;
 
-  if (res.status === 401 && retry && storage.refresh) {
+  if (res.status === 401 && retry && hasSession()) {
     if (await refreshTokens()) return download(path, false);
   }
   if (res.ok && !(res.headers.get('Content-Type') ?? '').includes('json')) {
@@ -284,8 +306,12 @@ export const pages = {
   submit: (slug: string) =>
     request<{ state: string }>(`/pages/${slug}/submit/`, { method: 'POST' }),
 
-  approve: (slug: string) =>
-    request<{ state: string }>(`/pages/${slug}/approve/`, { method: 'POST' }),
+  /** `version`: the content version that was reviewed; CONTENT_CHANGED when there is a newer one. */
+  approve: (slug: string, version: number) =>
+    request<{ state: string }>(`/pages/${slug}/approve/`, {
+      method: 'POST',
+      body: JSON.stringify({ version }),
+    }),
 
   reject: (slug: string, note?: string) =>
     request<{ state: string; moderation_note: string }>(`/pages/${slug}/reject/`, {

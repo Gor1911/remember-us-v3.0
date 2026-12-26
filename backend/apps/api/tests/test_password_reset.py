@@ -21,7 +21,8 @@ def request_link(client: APIClient, email: str) -> tuple[str, str]:
     assert len(mail.outbox) == 1
     link = re.search(r"https?://\S+", mail.outbox[0].body).group(0)
     assert urlparse(link).path == "/reset-password"
-    qs = parse_qs(urlparse(link).query)
+    assert not urlparse(link).query  # servers never see what follows #
+    qs = parse_qs(urlparse(link).fragment)
     return qs["uid"][0], qs["token"][0]
 
 
