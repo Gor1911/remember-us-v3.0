@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { isMemorialSlug } from '@/app/lib/memorialSlug';
 import { getGuestMemorial } from '@/app/lib/serverMemorial';
 import { BRAND_NAME } from '@/components/brand';
 
@@ -25,6 +27,7 @@ const GENERIC_SOCIAL = {
 
 export async function generateMetadata({ params }: LayoutProps): Promise<Metadata> {
   const { hash } = await params;
+  if (!isMemorialSlug(hash)) return { title: 'Page not found', robots: ROBOTS };
   // Same request as the page body (deduplicated by `cache`).
   const memorial = await getGuestMemorial(hash);
   if (memorial) {
@@ -34,6 +37,13 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   return { title: 'Memorial', robots: ROBOTS, ...GENERIC_SOCIAL };
 }
 
-export default function MemorialLayout({ children }: Pick<LayoutProps, 'children'>) {
+/**
+ * Unknown addresses such as /about fall into this route. They are answered here, above the
+ * loading boundary: once streaming has started, the status can no longer become a real 404.
+ * A well-formed slug always goes on to the page, because its owner may be signed in.
+ */
+export default async function MemorialLayout({ children, params }: LayoutProps) {
+  const { hash } = await params;
+  if (!isMemorialSlug(hash)) notFound();
   return children;
 }
