@@ -18,24 +18,25 @@ export function CreateMemorialModal() {
 
 function ModalForm() {
   const { closeCreate, authRedirectTo, authTab } = useModal();
-  const { login, register, loading, error } = useAuth();
+  const { login, register, loading, error, needsCode } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<AuthTab>(authTab);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [accepted, setAccepted] = useState(false);
+  const [code, setCode] = useState('');
 
   const handleSubmit = useCallback(async (e: React.SyntheticEvent) => {
     e.preventDefault();
     const ok = tab === 'login'
-      ? await login(email, password)
+      ? await login(email, password, code)
       : await register(email, password, name, accepted);
     if (ok) {
       closeCreate();
       router.push(authRedirectTo);
     }
-  }, [tab, email, password, name, accepted, login, register, closeCreate, router, authRedirectTo]);
+  }, [tab, email, password, name, accepted, code, login, register, closeCreate, router, authRedirectTo]);
 
   const errorProps = error ? { 'aria-invalid': true, 'aria-describedby': ERROR_ID } : {};
 
@@ -99,6 +100,17 @@ function ModalForm() {
           />
           {tab === 'register' && <p className="type-caption text-muted">At least 8 characters.</p>}
         </div>
+
+        {tab === 'login' && needsCode && (
+          <div className="flex flex-col gap-2">
+            <label htmlFor="auth-code" className={LABEL}>Code from your authenticator app</label>
+            <input
+              id="auth-code" type="text" value={code} onChange={(e) => setCode(e.target.value)}
+              required autoFocus autoComplete="one-time-code" inputMode="numeric" maxLength={7} className={FIELD}
+              {...errorProps}
+            />
+          </div>
+        )}
 
         {tab === 'login' && (
           <Link href="/forgot-password" onClick={closeCreate} className={`${LINK} self-end -mt-1 type-caption`}>

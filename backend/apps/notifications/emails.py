@@ -82,7 +82,7 @@ def _password_reset(user_id: str) -> Email | None:
         heading="Choose a new password",
         paragraphs=("We received a request to reset your Empire of Legacy password.",),
         button_label="Choose a new password",
-        button_url=_frontend(f"/reset-password?uid={uid}&token={token}"),
+        button_url=_frontend(f"/reset-password#uid={uid}&token={token}"),  # after #: never sent to a server
         footnote="If you did not request this, you can ignore this email.",
     )
 

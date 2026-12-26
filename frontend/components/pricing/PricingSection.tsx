@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useModal } from '@/app/context/ModalContext';
 import { useAuth } from '@/app/hooks/useAuth';
+import { hasSession } from '@/app/lib/api';
 import type { PackageType } from '@/app/lib/types';
 import { PLANS, LIFETIME_FOOTNOTE, PRICE_NOTE } from '@/components/pricing/plans';
 import { PlanCard } from '@/components/pricing/PlanCard';
@@ -25,7 +26,7 @@ export function PricingSection() {
 
   const select = (id: PackageType) => {
     const target = `/memorial/new?package=${id}`;
-    if (isAuthenticated || (typeof window !== 'undefined' && localStorage.getItem('access'))) {
+    if (isAuthenticated || hasSession()) {
       router.push(target);
     } else {
       openAuth(target, 'register');

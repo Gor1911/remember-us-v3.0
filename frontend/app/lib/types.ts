@@ -27,11 +27,6 @@ export interface User {
   terms_version?: string;
 }
 
-export interface Tokens {
-  access: string;
-  refresh: string;
-}
-
 // ─── Memorial Page ─────────────────────────────────────────────────────────────
 
 export type PackageType = 'standard' | 'premium';

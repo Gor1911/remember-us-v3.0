@@ -5,6 +5,8 @@ from datetime import date
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
@@ -83,6 +85,15 @@ class UserCreateSerializer(serializers.ModelSerializer):
         if User.objects.filter(email__iexact=email).exists():
             raise serializers.ValidationError("An account with this email already exists.")
         return email
+
+    def validate(self, attrs: dict) -> dict:
+        """Same password rules as in the password reset."""
+        candidate = User(email=attrs["email"], display_name=attrs.get("display_name", ""))
+        try:
+            validate_password(attrs["password"], candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)}) from None
+        return attrs
 
     def create(self, validated_data: dict) -> User:
         """Create user with hashed password. New users get Owner role so they can create pages."""

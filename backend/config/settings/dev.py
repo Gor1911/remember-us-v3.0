@@ -33,6 +33,9 @@ LOGGING = {
 # In-process cache so throttling works without Redis in dev/tests
 CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
+# No authenticator app needed on a developer's machine
+ADMIN_OTP_REQUIRED = env.bool("ADMIN_OTP_REQUIRED", default=False)  # noqa: F405
+
 # Allow all origins in dev
 CORS_ALLOW_ALL_ORIGINS = True
 

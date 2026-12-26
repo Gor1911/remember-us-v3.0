@@ -30,6 +30,10 @@ REST_FRAMEWORK = {  # noqa: F405
 # Email: SMTP (EMAIL_HOST / EMAIL_HOST_USER / EMAIL_HOST_PASSWORD from env)
 EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend")  # noqa: F405
 
+if EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+    # The console backend would write password reset links to the server's log.
+    EMAIL_BACKEND = "apps.notifications.backends.LogSubjectBackend"
+
 # Behind nginx: Django authorizes media, nginx serves via internal /protected-media/
 # (ignored when S3 storage returns presigned URLs).
 MEDIA_USE_X_ACCEL = env.bool("MEDIA_USE_X_ACCEL", default=True)  # noqa: F405

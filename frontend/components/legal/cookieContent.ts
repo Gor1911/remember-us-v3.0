@@ -64,11 +64,17 @@ export const COOKIE_POLICY: LegalDocument = {
           'Purpose: remembers your cookie choice, the version of this policy it was given for, and when you made it.',
           `Duration: ${consentMonths} months, after which we ask again.`,
         ] },
-        { kind: 'h3', text: 'access, refresh' },
+        { kind: 'h3', text: 'eol_refresh' },
+        { kind: 'ul', items: [
+          'Type: first-party cookie. Category: Necessary.',
+          'Purpose: keeps you signed in to your account. It is set only when you sign in, and scripts on the page cannot read it.',
+          'Duration: 30 days after your last visit. It is deleted when you sign out.',
+        ] },
+        { kind: 'h3', text: 'eol:signed-in' },
         { kind: 'ul', items: [
           'Type: local storage. Category: Necessary.',
-          'Purpose: keep you signed in to your account.',
-          'Duration: the access token is valid for 1 hour and the refresh token for 30 days. Both are deleted when you sign out.',
+          'Purpose: remembers that this browser is signed in, so the site knows whether to restore your session. It holds no personal data.',
+          'Duration: until you sign out or your session ends.',
         ] },
         { kind: 'h3', text: DRAFT_STORAGE_KEY },
         { kind: 'ul', items: [

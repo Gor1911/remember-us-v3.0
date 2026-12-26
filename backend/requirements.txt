@@ -13,6 +13,8 @@ psycopg2-binary==2.9.13
 
 # Auth
 djangorestframework-simplejwt==5.5.1
+django-otp==1.8.1
+django-axes==9.1.1
 
 # Payments
 stripe==16.0.1

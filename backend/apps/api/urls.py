@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 from django.urls import path
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from apps.consent.views import consent_create
 from apps.payments.views import PaymentViewSet, webhook_view
 from apps.reports.views import ReportViewSet
 
-from .auth import VersionedTokenObtainPairSerializer, VersionedTokenRefreshSerializer
+from .auth_views import LoginView, RefreshView
 from .page_actions import (
     AnimationSourceViewSet,
     PageAccessViewSet,
@@ -16,21 +15,6 @@ from .page_actions import (
     QRResolveViewSet,
 )
 from .views import AuthViewSet, MediaFileViewSet, MemorialPageViewSet
-
-
-class ThrottledTokenObtainPairView(TokenObtainPairView):
-    """Token obtain endpoint limited by the `auth` throttle scope."""
-
-    throttle_scope = "auth"
-    serializer_class = VersionedTokenObtainPairSerializer
-
-
-class ThrottledTokenRefreshView(TokenRefreshView):
-    """Token refresh endpoint limited by the `auth` throttle scope."""
-
-    throttle_scope = "auth"
-    serializer_class = VersionedTokenRefreshSerializer
-
 
 # Auth
 auth_register = AuthViewSet.as_view({"post": "register"}, throttle_scope="register")
@@ -100,8 +84,8 @@ urlpatterns = [
     path("auth/logout/", auth_logout, name="auth-logout"),
     path("auth/me/", auth_me, name="auth-me"),
     path("auth/me/delete/", auth_me_delete, name="auth-me-delete"),
-    path("auth/token/", ThrottledTokenObtainPairView.as_view(), name="token-obtain"),
-    path("auth/token/refresh/", ThrottledTokenRefreshView.as_view(), name="token-refresh"),
+    path("auth/token/", LoginView.as_view(), name="token-obtain"),
+    path("auth/token/refresh/", RefreshView.as_view(), name="token-refresh"),
 
     # --- Memorial Pages ---
     path("pages/", page_list_create, name="page-list"),

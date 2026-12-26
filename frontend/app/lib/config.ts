@@ -1,5 +1,8 @@
-/** Base URL of the Django REST API (shared by client and server code). */
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000/api/v1';
+/**
+ * Base URL of the Django REST API (shared by client and server code). In development it must be
+ * `localhost`, like the site: the sign-in cookie is not sent to 127.0.0.1, which is another site.
+ */
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000/api/v1';
 
 /** Public origin of the site, e.g. https://example.com (no trailing slash). */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');

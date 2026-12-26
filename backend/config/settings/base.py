@@ -17,7 +17,7 @@ ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
 # --- Apps ---
 DJANGO_APPS = [
-    "django.contrib.admin",
+    "apps.core.admin_config.SecureAdminConfig",  # django.contrib.admin with a second factor
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -30,6 +30,9 @@ THIRD_PARTY_APPS = [
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
+    "axes",
+    "django_otp",
+    "django_otp.plugins.otp_totp",
     "django_filters",
     "storages",
 ]
@@ -58,9 +61,11 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django_otp.middleware.OTPMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.api.middleware.NoIndexMiddleware",
+    "axes.middleware.AxesMiddleware",  # must stay last
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -92,6 +97,25 @@ DATABASES["default"]["CONN_MAX_AGE"] = 60
 
 # --- Custom Auth ---
 AUTH_USER_MODEL = "users.User"
+AUTHENTICATION_BACKENDS = [
+    "axes.backends.AxesStandaloneBackend",  # refuses locked-out sign-ins before the password check
+    "django.contrib.auth.backends.ModelBackend",
+]
+
+# --- Second factor for administrators (manage.py enroll_admin_totp <email>) ---
+ADMIN_OTP_REQUIRED = env.bool("ADMIN_OTP_REQUIRED", default=True)
+OTP_TOTP_ISSUER = "Empire of Legacy"
+OTP_ADMIN_HIDE_SENSITIVE_DATA = True
+
+# --- Failed sign-ins: one address trying one account is locked out for a while ---
+AXES_FAILURE_LIMIT = 10
+AXES_COOLOFF_TIME = 0.25  # hours
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_RESET_ON_SUCCESS = True
+AXES_ENABLE_ACCESS_FAILURE_LOG = True
+AXES_CLIENT_IP_CALLABLE = "apps.core.net.client_ip"
+AXES_USERNAME_CALLABLE = "apps.users.login_guard.login_name"
+AXES_VERBOSE = False
 
 # --- Password Validation ---
 AUTH_PASSWORD_VALIDATORS = [
@@ -152,6 +176,7 @@ REST_FRAMEWORK = {
         "write": "60/min",
         "auth": "10/min",
         "register": "10/hour",
+        "refresh": "60/min",
         "report": "5/hour",
         "consent": "30/hour",
     },
@@ -195,6 +220,8 @@ SIMPLE_JWT = {
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
 }
+
+REFRESH_TOKEN_ROTATE_AFTER = timedelta(days=1)
 
 # --- Legal ---
 LEGAL_TERMS_VERSION = env("LEGAL_TERMS_VERSION", default="draft-2026-10")

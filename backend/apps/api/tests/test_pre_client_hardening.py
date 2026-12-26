@@ -12,6 +12,7 @@ from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.api.auth import REFRESH_COOKIE
 from apps.pages.models import MemorialPage, PageState
 from apps.payments.models import Payment, PaymentStatus
 from apps.payments.services import handle_event
@@ -44,6 +45,11 @@ def obtain(email: str, password: str = PASSWORD):
 
 def refresh(token: str):
     return APIClient().post("/api/v1/auth/token/refresh/", {"refresh": token}, format="json")
+
+
+def session(response) -> dict[str, str]:
+    """Both tokens of a sign-in or refresh: the refresh token travels in the cookie."""
+    return {"access": response.json()["access"], "refresh": response.cookies[REFRESH_COOKIE].value}
 
 
 def bearer(access: str) -> APIClient:
@@ -91,17 +97,21 @@ class TestEmailCase:
 
 @pytest.mark.django_db
 class TestSessions:
+    @pytest.fixture(autouse=True)
+    def replace_on_every_refresh(self, settings):
+        settings.REFRESH_TOKEN_ROTATE_AFTER = timedelta(0)
+
     @pytest.fixture
     def tokens(self):
         register("owner@mail.com")
-        return obtain("owner@mail.com").json()
+        return session(obtain("owner@mail.com"))
 
     def test_refresh_token_is_single_use(self, tokens):
         assert refresh(tokens["refresh"]).status_code == 200
         assert refresh(tokens["refresh"]).status_code == 401
 
     def test_rotated_refresh_keeps_working(self, tokens):
-        second = refresh(tokens["refresh"]).json()["refresh"]
+        second = session(refresh(tokens["refresh"]))["refresh"]
         assert refresh(second).status_code == 200
 
     def test_logout_blacklists_refresh(self, tokens):
@@ -114,7 +124,7 @@ class TestSessions:
         assert resp.status_code == 200
 
     def test_password_reset_ends_all_sessions(self, tokens):
-        rotated = refresh(tokens["refresh"]).json()  # a rotated token the blacklist never saw
+        rotated = session(refresh(tokens["refresh"]))  # a rotated token the blacklist never saw
         user = User.objects.get(email="owner@mail.com")
         resp = APIClient().post(
             "/api/v1/auth/password-reset/confirm/",
@@ -331,7 +341,7 @@ class TestDuplicatePayments:
 @pytest.mark.django_db
 def test_password_changed_in_admin_ends_sessions():
     register("owner@mail.com")
-    tokens = obtain("owner@mail.com").json()
+    tokens = session(obtain("owner@mail.com"))
     user = User.objects.get(email="owner@mail.com")
     user.set_password("Admin-set-pass1!")
     user.save()

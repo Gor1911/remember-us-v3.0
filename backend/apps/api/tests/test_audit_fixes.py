@@ -313,13 +313,13 @@ class TestDraftRetrievalMatrix:
 
 class TestClientIp:
     def test_remote_addr_used_unless_trusted(self, rf, settings):
-        from apps.api.views import _get_client_ip
+        from apps.core.net import client_ip
 
         request = rf.get("/", REMOTE_ADDR="1.2.3.4", HTTP_X_FORWARDED_FOR="6.6.6.6, 5.5.5.5")
         settings.TRUST_X_FORWARDED_FOR = False
-        assert _get_client_ip(request) == "1.2.3.4"
+        assert client_ip(request) == "1.2.3.4"
         settings.TRUST_X_FORWARDED_FOR = True
-        assert _get_client_ip(request) == "5.5.5.5"
+        assert client_ip(request) == "5.5.5.5"
 
 
 class TestListQueries:

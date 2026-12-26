@@ -28,6 +28,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.audit.utils import log_action
+from apps.core.net import client_ip
 from apps.media.models import NON_GALLERY_TYPES, MediaFile, MediaType
 from apps.media.quota import check_upload_allowed
 from apps.notifications.services import queue_email
@@ -35,6 +36,7 @@ from apps.pages.models import MemorialPage, PageState
 from apps.qr.models import QRCode, QRScanLog
 from apps.users.models import User
 
+from .auth import clear_refresh_cookie, refresh_token_from
 from .exceptions import PaymentRequired
 from .export import build_export_zip
 from .permissions import (
@@ -151,13 +153,15 @@ class AuthViewSet(viewsets.ViewSet):
         Open to anonymous calls: the access token may already have expired, and holding
         the refresh token is proof enough to end its own session.
         """
-        refresh = request.data.get("refresh")
-        if isinstance(refresh, str) and refresh:
+        refresh = refresh_token_from(request)
+        if refresh:
             try:
                 RefreshToken(refresh).blacklist()
             except TokenError:
                 pass
-        return success(None)
+        response = success(None)
+        clear_refresh_cookie(response)
+        return response
 
     @action(detail=False, methods=["get"], permission_classes=[IsAuthenticated])
     def me(self, request: Request) -> Response:
@@ -263,6 +267,7 @@ class MemorialPageViewSet(viewsets.ViewSet):
         with transaction.atomic():
             serializer.save()
             _flag_owner_edit(request, page)
+        log_action(request.user, "page.update", page, fields=sorted(serializer.validated_data))
         return success(
             MemorialPageDetailSerializer(page, context={"request": request}).data
         )
@@ -272,6 +277,7 @@ class MemorialPageViewSet(viewsets.ViewSet):
         page = get_object_or_404(MemorialPage, slug=slug)
         self._check_page_ownership(request, page)
         page.soft_delete()
+        log_action(request.user, "page.delete", page)
         return success(None, status_code=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["post"])
@@ -504,7 +510,7 @@ def record_qr_scan(request: Request, qr: QRCode) -> None:
     qr.record_scan()
     QRScanLog.objects.create(
         qr_code=qr,
-        ip_address=_get_client_ip(request),
+        ip_address=client_ip(request),
         user_agent=request.META.get("HTTP_USER_AGENT", "")[:500],
         referrer=request.META.get("HTTP_REFERER", "")[:200],
     )
@@ -533,16 +539,3 @@ def _with_list_relations(qs: QuerySet) -> QuerySet:
             to_attr="primary_portrait_files",
         )
     )
-
-
-def _get_client_ip(request: Request) -> str | None:
-    """Return the client IP.
-
-    X-Forwarded-For is honoured only when settings.TRUST_X_FORWARDED_FOR is on
-    (nginx appends the real peer, so the rightmost entry is the trustworthy one).
-    """
-    if getattr(settings, "TRUST_X_FORWARDED_FOR", False):
-        x_forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
-        if x_forwarded:
-            return x_forwarded.split(",")[-1].strip()
-    return request.META.get("REMOTE_ADDR")
