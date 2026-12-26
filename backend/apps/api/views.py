@@ -39,6 +39,7 @@ from .permissions import (
     IsAdmin,
 )
 from .serializers import (
+    MediaCaptionSerializer,
     MediaFileSerializer,
     MediaUploadSerializer,
     MemorialPageCreateSerializer,
@@ -432,6 +433,22 @@ class MediaFileViewSet(viewsets.ViewSet):
             MediaFileSerializer(media, context={"request": request}).data,
             status_code=status.HTTP_201_CREATED,
         )
+
+    def partial_update(self, request: Request, page_slug: str | None = None, pk=None) -> Response:
+        """Change a caption. Like any owner edit, it reaches guests only after review."""
+        page = self._get_page(page_slug, request)
+        media = get_object_or_404(
+            MediaFile.objects.exclude(media_type__in=NON_GALLERY_TYPES), id=pk, page=page
+        )
+        serializer = MediaCaptionSerializer(media, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if serializer.validated_data["caption"] != media.caption:
+            with transaction.atomic():
+                # Fresh state: an approval that has just landed must send this edit to review.
+                page = MemorialPage.objects.select_for_update().get(pk=page.pk)
+                serializer.save()
+                _flag_owner_edit(request, page)
+        return success(MediaFileSerializer(media, context={"request": request}).data)
 
     def destroy(self, request: Request, page_slug: str | None = None, pk=None) -> Response:
         """Delete a media file."""

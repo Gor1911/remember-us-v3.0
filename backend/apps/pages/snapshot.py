@@ -15,13 +15,14 @@ Snapshot layout (``SNAPSHOT_VERSION`` 1)::
         "military_awards": [{"id", "name", "description", "awarded_date",
                              "model_3d_url", "order"}],
         "media_ids": ["<uuid>", ...],
+        "media_captions": {"<uuid>": "..."},  # approved captions, empty ones left out
     }
 
-Media are stored by id only: file URLs are signed per request and expire.
+Media are stored by id and caption only: file URLs are signed per request and expire.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from typing import Any
 
@@ -51,6 +52,7 @@ def build_snapshot(
     military_awards: Iterable[Any],
     media_ids: Iterable[Any],
     captured_at: datetime,
+    media_captions: Mapping[Any, str] | None = None,
 ) -> dict[str, Any]:
     """Build the JSON-serializable snapshot from already-filtered, non-deleted rows."""
     page_data: dict[str, Any] = {}
@@ -86,6 +88,11 @@ def build_snapshot(
             for award in awards
         ],
         "media_ids": [str(media_id) for media_id in media_ids],
+        "media_captions": {
+            str(media_id): caption
+            for media_id, caption in (media_captions or {}).items()
+            if caption
+        },
     }
 
 
@@ -94,3 +101,8 @@ def snapshot_media_ids(snapshot: dict[str, Any] | None) -> set[str]:
     if not snapshot:
         return set()
     return {str(media_id) for media_id in snapshot.get("media_ids", [])}
+
+
+def snapshot_caption(snapshot: dict[str, Any] | None, media_id: Any) -> str:
+    """Return the approved caption of a photo in the snapshot (empty when there is none)."""
+    return ((snapshot or {}).get("media_captions") or {}).get(str(media_id), "")
