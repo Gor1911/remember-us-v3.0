@@ -1,7 +1,7 @@
 # Runtime packages of the production image. Tests and lint: requirements-dev.txt
 
 # Core
-Django==5.2.20
+Django==6.1.4
 djangorestframework==3.18.3
 django-cors-headers==4.9.0
 django-environ==0.14.0
