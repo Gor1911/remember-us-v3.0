@@ -23,6 +23,7 @@ stripe==16.0.1
 celery==5.7.0
 kombu==5.7.0
 redis==8.2.1
+packaging==26.4  # imported by kombu's redis transport, which does not declare it
 django-redis==7.0.0
 
 # QR generation, images

@@ -34,6 +34,12 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements*.txt
+      # Before the test packages: they can hide a package missing from the production image.
+      - run: pip install -r requirements.txt
+      - name: Celery and gunicorn load with the runtime packages alone
+        run: |
+          python -c "import kombu.transport.redis, celery.backends.redis, gunicorn.app.wsgiapp"
+          python -c "from config.celery import app; app.loader.import_default_modules(); assert 'apps.notifications.tasks.send_email' in app.tasks, sorted(app.tasks)"
       - run: pip install -r requirements-dev.txt
       # Living Portrait GIF uploads are converted with ffmpeg (as in the backend image). Optional here:
       # only the real-conversion test needs it (skipped without), and apt on hosted runners can stall
